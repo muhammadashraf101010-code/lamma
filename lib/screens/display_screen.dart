@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/lines.dart';
 import '../game/controller.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -70,9 +71,9 @@ class DisplayScreen extends StatelessWidget {
                   Text(
                     'لمّة',
                     style: TextStyle(
-                      color: c.gold,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
+                      color: c.fg,
+                      fontSize: 27,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -141,9 +142,16 @@ class DisplayScreen extends StatelessWidget {
           textDirection: TextDirection.ltr,
           style: TextStyle(
             color: c.gold,
-            fontSize: 76,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 12,
+            fontSize: 88,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 14,
+            shadows: [
+              Shadow(
+                color: c.goldDeep.withValues(alpha: 0.22),
+                blurRadius: 22,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 8),
@@ -152,6 +160,7 @@ class DisplayScreen extends StatelessWidget {
           style: TextStyle(color: c.muted, fontSize: 20),
         ),
         const SizedBox(height: 22),
+        // كروت لاعبين شبكية زي نسخة الويب (صورة والاسم تحتها).
         Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -159,35 +168,34 @@ class DisplayScreen extends StatelessWidget {
           children: [
             for (final p in players)
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
-                ),
+                width: 128,
+                padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
                 decoration: BoxDecoration(
                   color: c.surface,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: c.line),
                 ),
-                child: Row(
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AvatarBall(emoji: p.emoji, colorHex: p.color, size: 42),
-                    const SizedBox(width: 9),
+                    AvatarBall(emoji: p.emoji, colorHex: p.color, size: 56),
+                    const SizedBox(height: 7),
                     Text(
                       p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         color: c.fg,
                         fontSize: 19,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (p.host) ...[
-                      const SizedBox(width: 7),
+                    if (p.host)
                       Text(
                         'المضيف 🎤',
                         style: TextStyle(color: c.gold, fontSize: 15),
                       ),
-                    ],
                   ],
                 ),
               ),
@@ -261,9 +269,9 @@ class DisplayScreen extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: c.fg,
-            fontSize: 36,
-            fontWeight: FontWeight.w900,
-            height: 1.4,
+            fontSize: 42,
+            fontWeight: FontWeight.w700,
+            height: 1.6,
           ),
         ),
         const SizedBox(height: 24),
@@ -281,25 +289,59 @@ class DisplayScreen extends StatelessWidget {
                 SizedBox(
                   width: 380,
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: 120),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 18,
                     ),
                     decoration: BoxDecoration(
-                      color: c.choiceColors[i % 4].withValues(alpha: 0.25),
+                      // بلاطات العرض في الويب: نفس تدرّجات الاختيارات.
+                      gradient: choiceGradient(c, i),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: c.choiceColors[i % 4],
-                        width: 1.6,
-                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.3),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      '${(s['choices'] as List)[i]}',
-                      style: TextStyle(
-                        color: c.fg,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Row(
+                      children: [
+                        Text(
+                          kShapes[i % kShapes.length],
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 26,
+                            shadows: [
+                              Shadow(
+                                color: Color(0x73000000),
+                                blurRadius: 3,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            '${(s['choices'] as List)[i]}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              height: 1.35,
+                              shadows: [
+                                Shadow(
+                                  color: Color(0x73000000),
+                                  blurRadius: 3,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -314,16 +356,13 @@ class DisplayScreen extends StatelessWidget {
               for (final o in _mapsOf(s['options']))
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 9,
+                    horizontal: 16,
+                    vertical: 14,
                   ),
                   decoration: BoxDecoration(
-                    color: c.surface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: hexColor(o['color']?.toString() ?? '#8a6d3b'),
-                      width: 1.6,
-                    ),
+                    color: c.surface2,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: c.line, width: 2.5),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -355,20 +394,26 @@ class DisplayScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
-                  ),
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
-                    color: c.gold,
-                    borderRadius: BorderRadius.circular(999),
+                    shape: BoxShape.circle,
+                    gradient: goldGradient,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
                   ),
+                  alignment: Alignment.center,
                   child: Text(
                     'أو',
                     style: TextStyle(
                       color: c.goldInk,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w900,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -389,20 +434,35 @@ class DisplayScreen extends StatelessWidget {
   Widget _bigOption(BuildContext context, String text, int colorIdx) {
     final c = context.lamma;
     return Container(
+      constraints: const BoxConstraints(minHeight: 130),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
       decoration: BoxDecoration(
-        color: c.choiceColors[colorIdx].withValues(alpha: 0.28),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: c.choiceColors[colorIdx], width: 1.8),
+        gradient: choiceGradient(c, colorIdx),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
+      alignment: Alignment.center,
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: TextStyle(
-          color: c.fg,
-          fontSize: 24,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 25,
           fontWeight: FontWeight.w700,
           height: 1.45,
+          shadows: [
+            Shadow(
+              color: Color(0x73000000),
+              blurRadius: 3,
+              offset: Offset(0, 1),
+            ),
+          ],
         ),
       ),
     );
@@ -429,47 +489,77 @@ class DisplayScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           for (final t in _mapsOf(s['tally'])) ...[
-            Row(
-              children: [
-                AvatarBall(
-                  emoji: t['emoji']?.toString() ?? '🙂',
-                  colorHex: t['color']?.toString() ?? '#8a6d3b',
-                  size: 48,
-                  ring: winnerIds.contains(t['id']),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: winnerIds.contains(t['id'])
+                    ? c.gold.withValues(alpha: 0.08)
+                    : c.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: winnerIds.contains(t['id'])
+                      ? c.gold.withValues(alpha: 0.45)
+                      : c.line,
                 ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 150,
-                  child: Text(
-                    '${t['name']}${winnerIds.contains(t['id']) ? ' 👑' : ''}',
-                    style: TextStyle(
-                      color: c.fg,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
+              ),
+              child: Row(
+                children: [
+                  AvatarBall(
+                    emoji: t['emoji']?.toString() ?? '🙂',
+                    colorHex: t['color']?.toString() ?? '#8a6d3b',
+                    size: 48,
+                    ring: winnerIds.contains(t['id']),
                   ),
-                ),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: _intOf(t['pct']) / 100),
-                      duration: const Duration(milliseconds: 800),
-                      builder: (context, v, _) => LinearProgressIndicator(
-                        value: v,
-                        minHeight: 18,
-                        backgroundColor: c.surface2,
-                        color: winnerIds.contains(t['id']) ? c.gold : c.teal,
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 150,
+                    child: Text(
+                      '${t['name']}${winnerIds.contains(t['id']) ? ' 👑' : ''}',
+                      style: TextStyle(
+                        color: c.fg,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  '${t['pct']}٪ · ${t['votes']} صوت',
-                  style: TextStyle(color: c.muted, fontSize: 18),
-                ),
-              ],
+                  Expanded(
+                    child: Container(
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: _intOf(t['pct']) / 100),
+                        duration: const Duration(milliseconds: 800),
+                        builder: (context, v, _) => FractionallySizedBox(
+                          alignment: AlignmentDirectional.centerStart,
+                          widthFactor: v.clamp(0, 1),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: goldGradient,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '${t['pct']}٪',
+                    style: TextStyle(
+                      color: c.gold,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    ' · ${t['votes']} صوت',
+                    style: TextStyle(color: c.muted, fontSize: 16),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
           ],
@@ -493,43 +583,62 @@ class DisplayScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: (_intOf(s['pctA'], 50) * 10).clamp(1, 1000),
-                  child: Container(
-                    color: c.choiceColors[0],
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    child: Text(
-                      '${s['pctA']}٪',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: (_intOf(s['pctB'], 50) * 10).clamp(1, 1000),
-                  child: Container(
-                    color: c.choiceColors[2],
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    child: Text(
-                      '${s['pctB']}٪',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
                 ),
               ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                height: 84,
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: (_intOf(s['pctA'], 50) * 10).clamp(1, 1000),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: choiceGradient(c, 0),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${s['pctA']}٪',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: (_intOf(s['pctB'], 50) * 10).clamp(1, 1000),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: choiceGradient(c, 2),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${s['pctB']}٪',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -590,35 +699,81 @@ class DisplayScreen extends StatelessWidget {
               SizedBox(
                 width: 380,
                 child: Opacity(
-                  opacity: i == correctIndex ? 1 : 0.5,
+                  opacity: i == correctIndex ? 1 : 0.4,
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: 120),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 18,
                     ),
                     decoration: BoxDecoration(
-                      color: c.choiceColors[i % 4].withValues(alpha: 0.3),
+                      gradient: choiceGradient(c, i),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: i == correctIndex ? c.ok : c.choiceColors[i % 4],
-                        width: i == correctIndex ? 3 : 1.6,
-                      ),
+                      border: i == correctIndex
+                          ? Border.all(color: c.ok, width: 4)
+                          : null,
+                      boxShadow: [
+                        BoxShadow(
+                          color: i == correctIndex
+                              ? c.ok.withValues(alpha: 0.35)
+                              : Colors.black.withValues(alpha: 0.3),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
                     ),
                     child: Row(
                       children: [
+                        Text(
+                          kShapes[i % kShapes.length],
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 26,
+                            shadows: [
+                              Shadow(
+                                color: Color(0x73000000),
+                                blurRadius: 3,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             '${choices[i]}',
-                            style: TextStyle(
-                              color: c.fg,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w600,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              height: 1.35,
+                              shadows: [
+                                Shadow(
+                                  color: Color(0x73000000),
+                                  blurRadius: 3,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        Text(
-                          '${counts.length > i ? counts[i] : 0} 👤',
-                          style: TextStyle(color: c.muted, fontSize: 17),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${counts.length > i ? counts[i] : 0}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -654,7 +809,7 @@ class DisplayScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             decoration: BoxDecoration(
               color: c.surface,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(color: c.line),
             ),
             child: Row(
@@ -664,9 +819,9 @@ class DisplayScreen extends StatelessWidget {
                   child: Text(
                     '${st['rank']}',
                     style: TextStyle(
-                      color: c.gold,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
+                      color: c.fg,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -691,9 +846,9 @@ class DisplayScreen extends StatelessWidget {
                 CountUpText(
                   value: _intOf(st['score']),
                   style: TextStyle(
-                    color: c.fg,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
+                    color: c.gold,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
@@ -759,31 +914,38 @@ class DisplayScreen extends StatelessWidget {
                       ),
                       Text(
                         '${p['score']} نقطة',
-                        style: TextStyle(color: c.muted, fontSize: 16),
+                        style: TextStyle(
+                          color: c.gold,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                       const SizedBox(height: 7),
                       Container(
                         height: heightOf(_intOf(p['rank'])),
                         decoration: BoxDecoration(
-                          color:
-                              (_intOf(p['rank']) == 1
-                                      ? c.gold
-                                      : _intOf(p['rank']) == 2
-                                      ? const Color(0xFFB9B0A2)
-                                      : const Color(0xFFB07B4F))
-                                  .withValues(alpha: 0.85),
+                          gradient:
+                              podiumGradients[_intOf(p['rank'])] ??
+                              podiumGradients[3],
                           borderRadius: const BorderRadius.vertical(
                             top: Radius.circular(14),
                           ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              blurRadius: 28,
+                              offset: const Offset(0, 14),
+                            ),
+                          ],
                         ),
                         alignment: Alignment.topCenter,
                         padding: const EdgeInsets.only(top: 10),
                         child: Text(
                           '${p['rank']}',
                           style: TextStyle(
-                            color: c.goldInk,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
+                            color: Colors.black.withValues(alpha: 0.55),
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -798,9 +960,16 @@ class DisplayScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: c.surface,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  c.gold.withValues(alpha: 0.10),
+                  const Color(0xFFBB5F3A).withValues(alpha: 0.07),
+                ],
+              ),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: c.gold.withValues(alpha: 0.55)),
+              border: Border.all(color: c.gold.withValues(alpha: 0.30)),
             ),
             child: Row(
               children: [

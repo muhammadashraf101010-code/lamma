@@ -15,6 +15,7 @@ import '../game/engine.dart' show stableSorted;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/confetti.dart';
+import '../widgets/voice_bar.dart';
 import '../widgets/voice_toggle_button.dart';
 
 List<Map<String, dynamic>> _mapsOf(Object? v) {
@@ -63,6 +64,7 @@ class _GameScreenState extends State<GameScreen> {
           children: [
             Column(
               children: [
+                VoiceBar(controller: _c, compact: true),
                 if (phase == 'question' ||
                     phase == 'reveal' ||
                     phase == 'board')
@@ -105,7 +107,10 @@ class _GameScreenState extends State<GameScreen> {
       child: Row(
         children: [
           if (_c.isHost)
-            TextButton.icon(
+            GradientButton(
+              kind: GradientButtonKind.danger,
+              minHeight: 46,
+              fontSize: 14.5,
               onPressed: () async {
                 final ok = await showDialog<bool>(
                   context: context,
@@ -127,14 +132,25 @@ class _GameScreenState extends State<GameScreen> {
                 );
                 if (ok ?? false) _c.endRoundToLobby();
               },
-              icon: const Text('🚪'),
-              label: const Text('إنهاء الجولة'),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [Text('🚪'), SizedBox(width: 6), Text('إنهاء الجولة')],
+              ),
             )
           else
-            TextButton.icon(
+            GradientButton(
+              kind: GradientButtonKind.ghost,
+              minHeight: 46,
+              fontSize: 14.5,
               onPressed: () => _c.leaveRoom(),
-              icon: const Text('🚪'),
-              label: const Text('اخرج من الجولة'),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('🚪'),
+                  SizedBox(width: 6),
+                  Text('اخرج من الجولة'),
+                ],
+              ),
             ),
           const Spacer(),
           const VoiceLinesToggleButton(),
@@ -194,20 +210,27 @@ class _GameScreenState extends State<GameScreen> {
         _expiredKey == qKey ||
         (deadline > 0 && DateTime.now().millisecondsSinceEpoch >= deadline);
     final locked = expired || _c.myChoice != null || _c.spectating;
+    // عدّادات الويب: حبوب (.pill) بسطح فاتح شفاف وإطار خفيف.
+    Widget pill(String text) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(color: c.fg, fontSize: 14.5, fontWeight: FontWeight.w600),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            Text(
-              '$kindLabel ${index + 1} من $total',
-              style: TextStyle(color: c.muted, fontSize: 14.5),
-            ),
+            pill('$kindLabel ${index + 1} من $total'),
             const Spacer(),
-            Text(
-              'أجاب ${_c.metaAnswered} من ${_c.metaTotal} ✋',
-              style: TextStyle(color: c.muted, fontSize: 14.5),
-            ),
+            pill('أجاب ${_c.metaAnswered} من ${_c.metaTotal} ✋'),
           ],
         ),
         const SizedBox(height: 8),
@@ -272,7 +295,6 @@ class _GameScreenState extends State<GameScreen> {
     final choices = [
       for (final e in (s['choices'] as List? ?? const [])) e.toString(),
     ];
-    final answered = _c.myChoice != null;
     return [
       _chip(context, s['category']?.toString() ?? ''),
       const SizedBox(height: 10),
@@ -281,22 +303,45 @@ class _GameScreenState extends State<GameScreen> {
         textAlign: TextAlign.center,
         style: TextStyle(
           color: c.fg,
-          fontSize: 23,
-          fontWeight: FontWeight.w800,
-          height: 1.4,
+          fontSize: 25,
+          fontWeight: FontWeight.w700,
+          height: 1.6,
         ),
       ),
       const SizedBox(height: 20),
-      for (var i = 0; i < choices.length; i++) ...[
-        _choiceButton(
-          context,
-          index: i,
-          text: choices[i],
-          picked: _c.myChoice == i,
-          dimmed: answered && _c.myChoice != i,
-          onTap: locked ? null : () => _c.answer(i),
+      // شبكة عمودين زي الويب بالحرف (مش قايمة عمودية).
+      for (var r = 0; r < choices.length; r += 2) ...[
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _choiceButton(
+                  context,
+                  index: r,
+                  text: choices[r],
+                  picked: _c.myChoice == r,
+                  dimmed: locked && _c.myChoice != r,
+                  onTap: locked ? null : () => _c.answer(r),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: r + 1 < choices.length
+                    ? _choiceButton(
+                        context,
+                        index: r + 1,
+                        text: choices[r + 1],
+                        picked: _c.myChoice == r + 1,
+                        dimmed: locked && _c.myChoice != r + 1,
+                        onTap: locked ? null : () => _c.answer(r + 1),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
       ],
     ];
   }
@@ -316,35 +361,38 @@ class _GameScreenState extends State<GameScreen> {
         textAlign: TextAlign.center,
         style: TextStyle(
           color: c.fg,
-          fontSize: 23,
-          fontWeight: FontWeight.w800,
-          height: 1.4,
+          fontSize: 25,
+          fontWeight: FontWeight.w700,
+          height: 1.6,
         ),
       ),
       const SizedBox(height: 20),
       Wrap(
-        spacing: 10,
-        runSpacing: 10,
+        spacing: 12,
+        runSpacing: 12,
         children: [
           for (final o in options)
             SizedBox(
-              width: (MediaQuery.of(context).size.width - 46) / 2,
+              width: (MediaQuery.of(context).size.width - 48) / 2,
               child: Material(
-                color: _c.myChoice == o['id'] ? c.surface2 : c.surface,
-                borderRadius: BorderRadius.circular(16),
+                // بلاطة تصويت الويب: سطح فاتح شفاف وإطار خفيف 2.5،
+                // والمختارة بإطار دهبي 4 — من غير لون اللاعب.
+                color: c.surface2,
+                borderRadius: BorderRadius.circular(18),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   onTap: locked ? null : () => _c.answer(o['id'].toString()),
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: 84),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 12,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: hexColor(o['color']?.toString() ?? '#8a6d3b'),
-                        width: _c.myChoice == o['id'] ? 3 : 1.6,
+                        color: _c.myChoice == o['id'] ? c.gold : c.line,
+                        width: _c.myChoice == o['id'] ? 4 : 2.5,
                       ),
                     ),
                     child: Row(
@@ -352,7 +400,7 @@ class _GameScreenState extends State<GameScreen> {
                         AvatarBall(
                           emoji: o['emoji']?.toString() ?? '🙂',
                           colorHex: o['color']?.toString() ?? '#8a6d3b',
-                          size: 38,
+                          size: 44,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -382,31 +430,50 @@ class _GameScreenState extends State<GameScreen> {
     bool locked,
   ) {
     final c = context.lamma;
+    // كروت المعضلة في الويب: تدرّجين كاملين (c0 وc2) ونص أبيض كبير.
     Widget card(int i, String text) {
-      return Material(
-        color: c.choiceColors[i == 0 ? 0 : 2].withValues(alpha: 0.28),
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
+      final gi = i == 0 ? 0 : 2;
+      return Container(
+        constraints: const BoxConstraints(minHeight: 108),
+        decoration: BoxDecoration(
+          gradient: choiceGradient(c, gi),
           borderRadius: BorderRadius.circular(18),
-          onTap: locked ? null : () => _c.answer(i),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: c.choiceColors[i == 0 ? 0 : 2],
-                width: _c.myChoice == i ? 3 : 1.6,
-              ),
+          border: _c.myChoice == i
+              ? Border.all(color: Colors.white, width: 4)
+              : null,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.3),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
             ),
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: c.fg,
-                fontSize: 18.5,
-                fontWeight: FontWeight.w700,
-                height: 1.45,
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: locked ? null : () => _c.answer(i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+              child: Center(
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                    height: 1.45,
+                    shadows: [
+                      Shadow(
+                        color: Color(0x73000000),
+                        blurRadius: 3,
+                        offset: Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -420,49 +487,68 @@ class _GameScreenState extends State<GameScreen> {
       Text(
         s['q']?.toString() ?? '',
         textAlign: TextAlign.center,
-        style: TextStyle(color: c.muted, fontSize: 17),
+        style: TextStyle(
+          color: c.fg,
+          fontSize: 25,
+          fontWeight: FontWeight.w700,
+          height: 1.6,
+        ),
       ),
       const SizedBox(height: 18),
       card(0, s['a']?.toString() ?? ''),
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+      // شارة «أو» في الويب: دايرة دهبية 44 متداخلة فوق الكرتين.
+      Transform.translate(
+        offset: const Offset(0, -4),
         child: Center(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: c.gold,
-              borderRadius: BorderRadius.circular(999),
+              shape: BoxShape.circle,
+              gradient: goldGradient,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.3),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
             ),
+            alignment: Alignment.center,
             child: Text(
               'أو',
               style: TextStyle(
                 color: c.goldInk,
-                fontWeight: FontWeight.w900,
-                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
               ),
             ),
           ),
         ),
       ),
-      card(1, s['b']?.toString() ?? ''),
+      Transform.translate(
+        offset: const Offset(0, -8),
+        child: card(1, s['b']?.toString() ?? ''),
+      ),
     ];
   }
 
+  /// تصنيف السؤال في الويب: نص دهبي عريض في النص من غير حبّة.
   Widget _chip(BuildContext context, String text) {
     final c = context.lamma;
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-        decoration: BoxDecoration(
-          color: c.surface2,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: c.line),
-        ),
-        child: Text(text, style: TextStyle(color: c.gold, fontSize: 14)),
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: c.gold,
+        fontSize: 16.5,
+        fontWeight: FontWeight.w700,
       ),
     );
   }
 
+  /// بلاطة اختيار الويب: تدرّج لوني كامل لكل موضع، radius 18،
+  /// ارتفاع أدنى 96، نص أبيض عريض بظل، والمختارة بإطار أبيض 4px.
   Widget _choiceButton(
     BuildContext context, {
     required int index,
@@ -472,41 +558,57 @@ class _GameScreenState extends State<GameScreen> {
     required VoidCallback? onTap,
   }) {
     final c = context.lamma;
-    final color = c.choiceColors[index % c.choiceColors.length];
+    const textShadow = [
+      Shadow(color: Color(0x73000000), blurRadius: 3, offset: Offset(0, 1)),
+    ];
     return Opacity(
       opacity: dimmed ? 0.45 : 1,
-      child: Material(
-        color: color.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: color, width: picked ? 3 : 1.5),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 96),
+        decoration: BoxDecoration(
+          gradient: choiceGradient(c, index),
+          borderRadius: BorderRadius.circular(18),
+          border: picked ? Border.all(color: Colors.white, width: 4) : null,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.3),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
             ),
-            child: Row(
-              children: [
-                Text(
-                  kShapes[index % kShapes.length],
-                  style: TextStyle(color: color, fontSize: 17),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    text,
-                    style: TextStyle(
-                      color: c.fg,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      height: 1.35,
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
+              child: Row(
+                children: [
+                  Text(
+                    kShapes[index % kShapes.length],
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 21,
+                      shadows: textShadow,
                     ),
                   ),
-                ),
-                if (picked) const Text('✓', style: TextStyle(fontSize: 17)),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        height: 1.35,
+                        shadows: textShadow,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -534,11 +636,11 @@ class _GameScreenState extends State<GameScreen> {
         if (type == 'mcq') ..._mcqReveal(context, s, banner),
         const SizedBox(height: 20),
         if (_c.isHost)
-          FilledButton(
+          GradientButton(
+            kind: GradientButtonKind.gold,
+            minHeight: 62,
+            fontSize: 19,
             onPressed: _c.hostShowBoard,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-            ),
             child: const Text('🏆 عرض الترتيب'),
           )
         else
@@ -656,32 +758,33 @@ class _GameScreenState extends State<GameScreen> {
     return (kind: 'lose', text: text, spokenText: text);
   }
 
+  /// بانر النتيجة في الويب: كبير وعريض (1.7rem/800)، الفوز نصه
+  /// أخضر والخسارة نصها وردي فاتح #f2a58f — مش لون الخلفية بس.
   Widget _banner(BuildContext context, String kind, String text) {
     final c = context.lamma;
-    final bg = switch (kind) {
-      'win' => c.ok.withValues(alpha: 0.22),
-      'lose' => c.bad.withValues(alpha: 0.20),
-      _ => c.surface2,
-    };
-    final border = switch (kind) {
-      'win' => c.ok,
-      'lose' => c.bad,
-      _ => c.line,
+    final (bg, border, fg) = switch (kind) {
+      'win' => (c.ok.withValues(alpha: 0.16), c.ok, c.ok),
+      'lose' => (
+        c.bad.withValues(alpha: 0.13),
+        c.bad,
+        const Color(0xFFF2A58F),
+      ),
+      _ => (c.surface, c.line, c.fg),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: border, width: 1.4),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border, width: 1.5),
       ),
       child: Text(
         text,
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: c.fg,
-          fontSize: 16.5,
-          fontWeight: FontWeight.w700,
+          color: fg,
+          fontSize: 25,
+          fontWeight: FontWeight.w800,
           height: 1.45,
         ),
       ),
@@ -712,10 +815,26 @@ class _GameScreenState extends State<GameScreen> {
       _banner(context, banner.kind, banner.text),
       if (fastest != null && _c.isHost) ...[
         const SizedBox(height: 10),
-        Text(
-          '⚡ أسرع إجابة صح: عاش يا ${fastest['name']}',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: c.gold, fontSize: 15),
+        // صندوق الأسرع في الويب: خلفية دهبية خفيفة وإطار ونص كبير.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: c.gold.withValues(alpha: 0.09),
+            border: Border.all(
+              color: c.gold.withValues(alpha: 0.4),
+              width: 1.5,
+            ),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Text(
+            '⚡ أسرع إجابة صح: عاش يا ${fastest['name']}',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: c.gold,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         ),
       ],
       const SizedBox(height: 14),
@@ -730,29 +849,23 @@ class _GameScreenState extends State<GameScreen> {
         ),
       ),
       const SizedBox(height: 16),
-      for (var i = 0; i < choices.length; i++) ...[
-        if (i == correctIndex)
-          FlipIn(
-            child: _revealChoice(
-              context,
-              i,
-              choices[i],
-              counts.length > i ? counts[i] : 0,
-              true,
-            ),
-          )
-        else
-          Opacity(
-            opacity: 0.5,
-            child: _revealChoice(
-              context,
-              i,
-              choices[i],
-              counts.length > i ? counts[i] : 0,
-              false,
-            ),
+      // بلاطات الكشف في الويب بتفضل في شبكة العمودين نفسها.
+      for (var r = 0; r < choices.length; r += 2) ...[
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _revealTile(context, r, choices, counts, correctIndex)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: r + 1 < choices.length
+                    ? _revealTile(context, r + 1, choices, counts, correctIndex)
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ),
-        const SizedBox(height: 9),
+        ),
+        const SizedBox(height: 12),
       ],
       const SizedBox(height: 8),
       ..._whoRows(context, results, (r) {
@@ -763,6 +876,26 @@ class _GameScreenState extends State<GameScreen> {
     ];
   }
 
+  /// بلاطة كشف واحدة: الصح بإطار أخضر متوهج وقلبة ثلاثية،
+  /// والباقي باهت 0.4 — وعدّاد اللي اختاروها حبّة غامقة برقم بس.
+  Widget _revealTile(
+    BuildContext context,
+    int i,
+    List<String> choices,
+    List<int> counts,
+    int correctIndex,
+  ) {
+    final tile = _revealChoice(
+      context,
+      i,
+      choices[i],
+      counts.length > i ? counts[i] : 0,
+      i == correctIndex,
+    );
+    if (i == correctIndex) return FlipIn(child: tile);
+    return Opacity(opacity: 0.4, child: tile);
+  }
+
   Widget _revealChoice(
     BuildContext context,
     int i,
@@ -771,36 +904,64 @@ class _GameScreenState extends State<GameScreen> {
     bool correct,
   ) {
     final c = context.lamma;
-    final color = c.choiceColors[i % c.choiceColors.length];
+    const textShadow = [
+      Shadow(color: Color(0x73000000), blurRadius: 3, offset: Offset(0, 1)),
+    ];
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      constraints: const BoxConstraints(minHeight: 74),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: correct ? 0.4 : 0.18),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: correct ? c.ok : color,
-          width: correct ? 2.6 : 1.3,
-        ),
+        gradient: choiceGradient(c, i),
+        borderRadius: BorderRadius.circular(18),
+        border: correct ? Border.all(color: c.ok, width: 4) : null,
+        boxShadow: [
+          BoxShadow(
+            color: correct
+                ? c.ok.withValues(alpha: 0.35)
+                : Colors.black.withValues(alpha: 0.3),
+            blurRadius: correct ? 18 : 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Row(
         children: [
           Text(
             kShapes[i % kShapes.length],
-            style: TextStyle(color: color, fontSize: 16),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 19,
+              shadows: textShadow,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: TextStyle(
-                color: c.fg,
-                fontSize: 16.5,
-                fontWeight: FontWeight.w600,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+                shadows: textShadow,
               ),
             ),
           ),
-          Text('$count 👤', style: TextStyle(color: c.muted, fontSize: 14)),
-          if (correct) const Text(' ✓', style: TextStyle(fontSize: 16)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              '$count',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -842,48 +1003,80 @@ class _GameScreenState extends State<GameScreen> {
       ),
       const SizedBox(height: 16),
       for (final t in tally) ...[
-        Row(
-          children: [
-            AvatarBall(
-              emoji: t['emoji']?.toString() ?? '🙂',
-              colorHex: t['color']?.toString() ?? '#8a6d3b',
-              size: 38,
-              ring: winnerIds.contains(t['id']),
+        // صف نتيجة تصويت الويب: كارت، والشريط ممتلئ بتدرّج دهبي
+        // للكل (الفائز كرته متلونة دهبي بس)، والنسبة دهبية عريضة.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: winnerIds.contains(t['id'])
+                ? c.gold.withValues(alpha: 0.08)
+                : c.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: winnerIds.contains(t['id'])
+                  ? c.gold.withValues(alpha: 0.45)
+                  : c.line,
             ),
-            const SizedBox(width: 9),
-            SizedBox(
-              width: 86,
-              child: Text(
-                '${t['name']}${winnerIds.contains(t['id']) ? ' 👑' : ''}',
-                style: TextStyle(
-                  color: c.fg,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                ),
+          ),
+          child: Row(
+            children: [
+              AvatarBall(
+                emoji: t['emoji']?.toString() ?? '🙂',
+                colorHex: t['color']?.toString() ?? '#8a6d3b',
+                size: 38,
+                ring: winnerIds.contains(t['id']),
               ),
-            ),
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: _intOf(t['pct']) / 100),
-                  duration: const Duration(milliseconds: 800),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, v, _) => LinearProgressIndicator(
-                    value: v,
-                    minHeight: 13,
-                    backgroundColor: c.surface2,
-                    color: winnerIds.contains(t['id']) ? c.gold : c.teal,
+              const SizedBox(width: 9),
+              SizedBox(
+                width: 86,
+                child: Text(
+                  '${t['name']}${winnerIds.contains(t['id']) ? ' 👑' : ''}',
+                  style: TextStyle(
+                    color: c.fg,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 9),
-            Text(
-              '${t['pct']}٪ · ${t['votes']} صوت',
-              style: TextStyle(color: c.muted, fontSize: 13.5),
-            ),
-          ],
+              Expanded(
+                child: Container(
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: _intOf(t['pct']) / 100),
+                    duration: const Duration(milliseconds: 800),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => FractionallySizedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: v.clamp(0, 1),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: goldGradient,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Text(
+                '${t['pct']}٪',
+                style: TextStyle(
+                  color: c.gold,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                ' · ${t['votes']} صوت',
+                style: TextStyle(color: c.muted, fontSize: 12.5),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 9),
       ],
@@ -926,45 +1119,64 @@ class _GameScreenState extends State<GameScreen> {
         ),
       ),
       const SizedBox(height: 16),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(999),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0.5, end: pctA / 100),
-          duration: const Duration(milliseconds: 800),
-          curve: Curves.easeOutCubic,
-          builder: (context, v, _) => Row(
-            children: [
-              Expanded(
-                flex: maxFlex(v),
-                child: Container(
-                  color: c.choiceColors[0],
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Text(
-                    '${(v * 100).round()}٪',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
+      // شريط الانقسام في الويب: radius 16 (مش حبّة)، ارتفاع 56،
+      // وتدرّجات نفس كروت الاختيار، وظل تقيل.
+      Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.5, end: pctA / 100),
+            duration: const Duration(milliseconds: 800),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, _) => SizedBox(
+              height: 56,
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: maxFlex(v),
+                    child: Container(
+                      decoration: BoxDecoration(gradient: choiceGradient(c, 0)),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${(v * 100).round()}٪',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              Expanded(
-                flex: maxFlex(1 - v),
-                child: Container(
-                  color: c.choiceColors[2],
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Text(
-                    '${((1 - v) * 100).round()}٪',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
+                  Expanded(
+                    flex: maxFlex(1 - v),
+                    child: Container(
+                      decoration: BoxDecoration(gradient: choiceGradient(c, 2)),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${((1 - v) * 100).round()}٪',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1003,6 +1215,8 @@ class _GameScreenState extends State<GameScreen> {
 
   int maxFlex(double v) => (v * 1000).round().clamp(1, 1000);
 
+  /// وسيلة إيضاح الانقسام في الويب: كارت صغير، والأغلبية إطارها
+  /// دهبي وعدّادها دهبي عريض.
   Widget _splitLegend(
     BuildContext context,
     String shape,
@@ -1011,23 +1225,40 @@ class _GameScreenState extends State<GameScreen> {
     bool isMajority,
   ) {
     final c = context.lamma;
-    return Row(
-      children: [
-        Text(shape, style: TextStyle(color: c.gold, fontSize: 14)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              color: c.fg,
-              fontSize: 15,
-              fontWeight: isMajority ? FontWeight.w800 : FontWeight.w500,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isMajority ? c.gold.withValues(alpha: 0.45) : c.line,
+        ),
+      ),
+      child: Row(
+        children: [
+          Text(shape, style: TextStyle(color: c.gold, fontSize: 14)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: c.fg,
+                fontSize: 15,
+                fontWeight: isMajority ? FontWeight.w800 : FontWeight.w500,
+              ),
             ),
           ),
-        ),
-        Text('$votes صوت', style: TextStyle(color: c.muted, fontSize: 13.5)),
-        if (isMajority) const Text(' 🏆'),
-      ],
+          Text(
+            '$votes صوت',
+            style: TextStyle(
+              color: c.gold,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (isMajority) const Text(' 🏆'),
+        ],
+      ),
     );
   }
 
@@ -1039,8 +1270,15 @@ class _GameScreenState extends State<GameScreen> {
     final c = context.lamma;
     return [
       for (final r in results)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 7),
+        // صف «مين عمل إيه» في الويب: كارت صغير بإطار خفيف.
+        Container(
+          margin: const EdgeInsets.only(bottom: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: c.line),
+          ),
           child: Row(
             children: [
               AvatarBall(
@@ -1065,7 +1303,11 @@ class _GameScreenState extends State<GameScreen> {
                   final (label, ok) = labelOf(r);
                   return Text(
                     label,
-                    style: TextStyle(color: ok ? c.ok : c.bad, fontSize: 13.5),
+                    style: TextStyle(
+                      // وردي فاتح للغلط زي الويب — مش أحمر العلامة.
+                      color: ok ? c.ok : const Color(0xFFF2A58F),
+                      fontSize: 13.5,
+                    ),
                   );
                 },
               ),
@@ -1118,11 +1360,11 @@ class _GameScreenState extends State<GameScreen> {
         ],
         const SizedBox(height: 14),
         if (_c.isHost)
-          FilledButton(
+          GradientButton(
+            kind: GradientButtonKind.gold,
+            minHeight: 62,
+            fontSize: 19,
             onPressed: _c.hostNext,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-            ),
             child: Text(isLast ? '🎉 النتيجة النهائية' : '➡️ السؤال اللي بعده'),
           )
         else
@@ -1140,14 +1382,12 @@ class _GameScreenState extends State<GameScreen> {
     final isMe = _c.me?.id == st['id'];
     final move = _intOf(st['move']);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: isMe ? c.surface2 : c.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isMe ? c.gold : c.line,
-          width: isMe ? 1.6 : 1,
-        ),
+        // صفّي في الويب: خلفية دهبية خفيفة وإطار دهبي (مش سطح أغمق).
+        color: isMe ? c.gold.withValues(alpha: 0.06) : c.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: isMe ? c.gold : c.line),
       ),
       child: Row(
         children: [
@@ -1156,9 +1396,9 @@ class _GameScreenState extends State<GameScreen> {
             child: Text(
               '${st['rank']}',
               style: TextStyle(
-                color: c.gold,
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
+                color: c.fg,
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -1196,9 +1436,9 @@ class _GameScreenState extends State<GameScreen> {
           CountUpText(
             value: _intOf(st['score']),
             style: TextStyle(
-              color: c.fg,
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
+              color: c.gold,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
@@ -1242,9 +1482,11 @@ class _HostControlsState extends State<_HostControls> {
     final c = context.lamma;
     final ctl = widget.controller;
     if (ctl.canHostReveal) {
-      return FilledButton(
+      return GradientButton(
+        kind: GradientButtonKind.gold,
+        minHeight: 62,
+        fontSize: 19,
         onPressed: ctl.hostReveal,
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
         child: const Text('👀 إظهار الإجابات'),
       );
     }
@@ -1312,19 +1554,28 @@ class _TimerRingState extends State<_TimerRing> {
   Widget build(BuildContext context) {
     final c = context.lamma;
     final danger = _secondsLeft <= 5 && _secondsLeft >= 1;
+    // خاتم الويب: 84px، خط 7، مسار أبيض شفاف، وقرص غامق جوه.
     return SizedBox(
-      width: 78,
-      height: 78,
+      width: 84,
+      height: 84,
       child: Stack(
         alignment: Alignment.center,
         children: [
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black.withValues(alpha: 0.3),
+            ),
+          ),
           SizedBox(
-            width: 78,
-            height: 78,
+            width: 84,
+            height: 84,
             child: CircularProgressIndicator(
               value: _frac,
-              strokeWidth: 6,
-              backgroundColor: c.surface2,
+              strokeWidth: 7,
+              backgroundColor: Colors.white.withValues(alpha: 0.15),
               color: danger ? c.bad : c.gold,
             ),
           ),
@@ -1332,8 +1583,8 @@ class _TimerRingState extends State<_TimerRing> {
             '$_secondsLeft',
             style: TextStyle(
               color: danger ? c.bad : c.fg,
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],

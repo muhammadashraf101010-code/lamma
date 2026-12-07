@@ -203,16 +203,31 @@ class VoiceLines implements VoiceLineSpeaker {
     if (!value) await stop();
   }
 
+  Future<bool> _languageAvailable(String language) async {
+    try {
+      return await _engine.isLanguageAvailable(language);
+    } catch (_) {
+      // فشل الفحص نفسه مش معناه إن اللغة مش موجودة — بنكمّل
+      // بمحاولة النطق الفعلية بدل ما نسكت خالص.
+      return false;
+    }
+  }
+
   Future<bool> _configure() async {
     if (_configured) return true;
     _engineStarted = true;
     try {
-      if (await _engine.isLanguageAvailable('ar-EG')) {
+      if (await _languageAvailable('ar-EG')) {
         await _engine.setLanguage('ar-EG');
-      } else if (await _engine.isLanguageAvailable('ar')) {
+      } else if (await _languageAvailable('ar')) {
         await _engine.setLanguage('ar');
       } else {
-        return false;
+        // فحص التوفر على أندرويد بيقلّ التقرير على أجهزة كتير
+        // (بيقول «مش متاحة» والمحرك بينطقها عادي لما تتظبط)،
+        // فبنظبط ar-EG وبنحاول النطق على أي حال — زي نسخة الويب
+        // اللي بتظبط lang وبتنطق من غير بوابة توفر. لو المحرك
+        // فعلًا ما عندوش عربي، النطق نفسه هيفشل وبيعدّي بصمت.
+        await _engine.setLanguage('ar-EG');
       }
       await _engine.setPitch(1.05);
       _configured = true;

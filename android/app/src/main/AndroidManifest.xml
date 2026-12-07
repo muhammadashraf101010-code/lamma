@@ -1,4 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- إذن الإنترنت لازم يكون في الـmanifest الأساسي نفسه: نسخ
+         الـdebug/profile فيها الإذن لوحدها، فمن غير السطر ده نسخة
+         الـrelease بتطلع من غير نت خالص — مقاطع صوت المضيف ما
+         بتتحمّلش (وبترجع بصمت لـTTS) والغرف الأونلاين ما بتشتغلش. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- الروم الصوتي (LiveKit): المايك + ضبط مسار الصوت -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <application
         android:label="لمّة"
         android:name="${applicationName}"

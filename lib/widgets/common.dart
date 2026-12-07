@@ -31,12 +31,19 @@ class AvatarBall extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: hexColor(colorHex),
-        border: ring ? Border.all(color: c.gold, width: 2.4) : null,
+        // إطار الويب: أبيض شفاف 3px (2px للأحجام الصغيرة)،
+        // أو دهبي للحلقة المميزة (فائز/الأول).
+        border: ring
+            ? Border.all(color: c.gold, width: 2.4)
+            : Border.all(
+                color: Colors.white.withValues(alpha: 0.35),
+                width: size >= 48 ? 3 : 2,
+              ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -162,15 +169,116 @@ class StreakFlame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (streak < 3) return const SizedBox.shrink();
+    // قيم شارة الستريك في الويب (.streak) بالحرف.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
-        color: const Color(0xFF8A5A2B).withValues(alpha: 0.35),
+        color: const Color(0xFFF0AA5A).withValues(alpha: 0.10),
+        border: Border.all(
+          color: const Color(0xFFF0AA5A).withValues(alpha: 0.32),
+        ),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         '🔥×$streak',
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        style: const TextStyle(
+          color: Color(0xFFEEBD7F),
+          fontSize: 13.5,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+/// أنواع أزرار التدرج (نفس عائلات أزرار الويب).
+enum GradientButtonKind { gold, teal, danger, ghost }
+
+/// زرار بتدرّج وظل زي أزرار الويب (.btn-gold / .btn-primary /
+/// .btn-danger / .btn-ghost): radius 18 (والـxl ‏20)، ارتفاع 54
+/// (والـxl ‏62)، خط عريض 700، والمعطّل باهت 0.45 زي الويب.
+class GradientButton extends StatelessWidget {
+  const GradientButton({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.kind = GradientButtonKind.gold,
+    this.minHeight = 54,
+    this.fontSize = 17,
+  });
+
+  final VoidCallback? onPressed;
+  final Widget child;
+  final GradientButtonKind kind;
+  final double minHeight;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lamma;
+    final (gradient, fg, shadow) = switch (kind) {
+      GradientButtonKind.gold => (
+        goldGradient,
+        c.goldInk,
+        BoxShadow(
+          color: const Color(0xFFB08D4F).withValues(alpha: 0.22),
+          blurRadius: 24,
+          offset: const Offset(0, 10),
+        ),
+      ),
+      GradientButtonKind.teal => (
+        tealGradient,
+        Colors.white,
+        BoxShadow(
+          color: const Color(0xFF1E5A4E).withValues(alpha: 0.28),
+          blurRadius: 24,
+          offset: const Offset(0, 10),
+        ),
+      ),
+      GradientButtonKind.danger => (
+        dangerGradient,
+        Colors.white,
+        BoxShadow(
+          color: const Color(0xFF9C4A28).withValues(alpha: 0.25),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ),
+      GradientButtonKind.ghost => (null, c.fg, null),
+    };
+    final radius = BorderRadius.circular(minHeight >= 60 ? 20 : 18);
+    final enabled = onPressed != null;
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Container(
+        constraints: BoxConstraints(minHeight: minHeight),
+        decoration: BoxDecoration(
+          gradient: gradient,
+          color: gradient == null ? c.surface : null,
+          borderRadius: radius,
+          border: gradient == null ? Border.all(color: c.line) : null,
+          boxShadow: shadow == null ? null : [shadow],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onPressed,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: DefaultTextStyle(
+                style: TextStyle(
+                  color: fg,
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.w700,
+                  height: 1.3,
+                  fontFamily: displayFontFamily(), // أزرار الويب بخط العناوين
+                ),
+                child: Center(child: child),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

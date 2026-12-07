@@ -115,15 +115,18 @@ void main() {
       expect(engine.spoken, ['عاش يا وحش']);
     });
 
-    test('من غير أي عربي متاح ما بينطقش وبيعدّي بصمت', () async {
+    test('فحص التوفر بيقول مفيش عربي: بنظبط ar-EG وبنحاول النطق برضه', () async {
+      // فحص isLanguageAvailable على أندرويد بيقلّ التقرير على
+      // أجهزة كتير — فالخدمة ما بتسكتش لمجرد إن الفحص قال لأ،
+      // بتظبط ar-EG وبتحاول تنطق فعليًا زي نسخة الويب.
       final engine = FakeTtsEngine({'en-US'});
       final service = VoiceLines(engine: engine);
       await service.init();
 
       await service.speakLine('عاش يا وحش');
 
-      expect(engine.languageCalls, isEmpty);
-      expect(engine.spoken, isEmpty);
+      expect(engine.languageCalls, ['ar-EG']);
+      expect(engine.spoken, ['عاش يا وحش']);
     });
 
     test('المفتاح بيقفل النطق وبيتحفظ وبيوقف الجاري', () async {

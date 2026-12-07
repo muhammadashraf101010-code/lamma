@@ -13,6 +13,7 @@ import '../game/controller.dart';
 import '../game/engine.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/voice_bar.dart';
 
 class LobbyScreen extends StatefulWidget {
   const LobbyScreen({super.key, required this.controller});
@@ -62,10 +63,17 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 46,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 8,
+                  fontSize: 54,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 11,
                   color: c.gold,
+                  shadows: [
+                    Shadow(
+                      color: c.goldDeep.withValues(alpha: 0.22),
+                      blurRadius: 22,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 6),
@@ -75,6 +83,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 style: TextStyle(color: c.fg, fontSize: 16),
               ),
               const SizedBox(height: 16),
+              // شبكة كروت لاعبين زي الويب: صورة كبيرة والاسم تحتها.
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -82,44 +91,68 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 children: [
                   for (final p in players)
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
+                      width: 104,
+                      padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
                       decoration: BoxDecoration(
                         color: c.surface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: c.line),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: _c.voice.speakers.contains(p.id)
+                              ? c.gold
+                              : c.line,
+                          width: _c.voice.speakers.contains(p.id) ? 2 : 1,
+                        ),
+                        boxShadow: _c.voice.speakers.contains(p.id)
+                            ? [
+                                BoxShadow(
+                                  color: c.gold.withValues(alpha: 0.45),
+                                  blurRadius: 16,
+                                  spreadRadius: 1,
+                                ),
+                              ]
+                            : null,
                       ),
-                      child: Row(
+                      child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           AvatarBall(
                             emoji: p.emoji,
                             colorHex: p.color,
-                            size: 34,
+                            size: 52,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(height: 6),
                           Text(
                             p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
                             style: TextStyle(
                               color: c.fg,
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          if (p.host) ...[
-                            const SizedBox(width: 6),
+                          if (p.host)
                             Text(
                               'المضيف 🎤',
                               style: TextStyle(color: c.gold, fontSize: 12.5),
                             ),
-                          ],
+                          if (_c.voice.speakers.contains(p.id))
+                            Text(
+                              'بيتكلم 🎙️',
+                              style: TextStyle(
+                                color: c.gold,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                         ],
                       ),
                     ),
                 ],
               ),
+              const SizedBox(height: 18),
+              VoiceBar(controller: _c),
               const SizedBox(height: 22),
               if (isHost) _hostSettings(context, players.length),
               if (!isHost)
@@ -148,7 +181,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     final canStart = playerCount >= 2;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -251,7 +284,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
               onChanged: (v) => setState(() => _difficulty = v ?? 'taste'),
             ),
             const SizedBox(height: 18),
-            FilledButton(
+            GradientButton(
+              kind: GradientButtonKind.gold,
+              minHeight: 62,
+              fontSize: 19,
               onPressed: canStart
                   ? () {
                       _c.startGame(
@@ -265,13 +301,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       );
                     }
                   : null,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
-                textStyle: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
               child: const Text('يلا نبدأ اللعب 🎉'),
             ),
             const SizedBox(height: 8),
@@ -320,7 +349,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
         },
         isExpanded: true,
         underline: const SizedBox.shrink(),
-        dropdownColor: c.surface2,
+        // القائمة المنسدلة لازم تبقى معتمة (أسطح الثيم شفافة زي الويب)
+        dropdownColor: Color.alphaBlend(c.surface2, c.bg),
         style: TextStyle(color: c.fg, fontSize: 15),
         iconEnabledColor: c.muted,
       ),

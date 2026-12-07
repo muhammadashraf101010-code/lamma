@@ -22,6 +22,7 @@ import 'package:lamma/main.dart';
 import 'package:lamma/screens/home_screen.dart';
 import 'package:lamma/screens/lobby_screen.dart';
 import 'package:lamma/theme.dart';
+import 'package:lamma/widgets/common.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -150,10 +151,9 @@ void main() {
     await pumpAppToHome(tester);
 
     // دخول الوضع التجريبي بيودّي للوبي
-    // (بنستهدف الزر نفسه: find.text بيلاقي الـText والـRichText
-    // اللي جواه فبيبقوا عنصرين)
+    // (بنستهدف الزر نفسه: زرار التدرج الشبحي بتاع الرئيسية)
     final demoButton = find.widgetWithText(
-      OutlinedButton,
+      GradientButton,
       'جرّب لوحدك الأول — مع روبوتات',
     );
     // الزر تحت آخر الشاشة: بنقرّبه للعرض (scrollUntilVisible

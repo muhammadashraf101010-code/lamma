@@ -8,6 +8,7 @@ import '../game/controller.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/confetti.dart';
+import '../widgets/voice_bar.dart';
 import '../widgets/voice_toggle_button.dart';
 
 List<Map<String, dynamic>> _mapsOf(Object? v) {
@@ -94,12 +95,18 @@ class _PodiumScreenState extends State<PodiumScreen> {
                     const SizedBox(height: 7),
                   ],
                   const SizedBox(height: 16),
+                  VoiceBar(
+                    controller: _c,
+                    compact: true,
+                    padding: EdgeInsets.zero,
+                  ),
+                  const SizedBox(height: 14),
                   if (_c.isHost)
-                    FilledButton(
+                    GradientButton(
+                      kind: GradientButtonKind.gold,
+                      minHeight: 62,
+                      fontSize: 19,
                       onPressed: () => _c.startGame(_c.settings),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(54),
-                      ),
                       child: const Text('نلعب تاني 🔁'),
                     ),
                   const SizedBox(height: 10),
@@ -128,15 +135,11 @@ class _PodiumScreenState extends State<PodiumScreen> {
       top[0],
       if (top.length > 2) top[2],
     ];
+    // ارتفاعات درجات الويب بالحرف: 110 / 76 / 54.
     double heightOf(int rank) => switch (rank) {
-      1 => 104,
-      2 => 72,
-      _ => 52,
-    };
-    Color barColor(int rank) => switch (rank) {
-      1 => c.gold,
-      2 => const Color(0xFFB9B0A2),
-      _ => const Color(0xFFB07B4F),
+      1 => 110,
+      2 => 76,
+      _ => 54,
     };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -152,7 +155,7 @@ class _PodiumScreenState extends State<PodiumScreen> {
                   AvatarBall(
                     emoji: p['emoji']?.toString() ?? '🙂',
                     colorHex: p['color']?.toString() ?? '#8a6d3b',
-                    size: _intOf(p['rank']) == 1 ? 62 : 50,
+                    size: _intOf(p['rank']) == 1 ? 76 : 62,
                     ring: _intOf(p['rank']) == 1,
                   ),
                   const SizedBox(height: 6),
@@ -167,26 +170,39 @@ class _PodiumScreenState extends State<PodiumScreen> {
                   ),
                   Text(
                     '${p['score']} نقطة',
-                    style: TextStyle(color: c.muted, fontSize: 13),
+                    style: TextStyle(
+                      color: c.gold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Container(
                     height: heightOf(_intOf(p['rank'])),
                     decoration: BoxDecoration(
-                      color: barColor(_intOf(p['rank']))
-                          .withValues(alpha: 0.85),
+                      // درجات الويب: تدرّجات عمودية مش ألوان مسطّحة.
+                      gradient:
+                          podiumGradients[_intOf(p['rank'])] ??
+                          podiumGradients[3],
                       borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(12),
+                        top: Radius.circular(14),
                       ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 28,
+                          offset: const Offset(0, 14),
+                        ),
+                      ],
                     ),
                     alignment: Alignment.topCenter,
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       '${p['rank']}',
                       style: TextStyle(
-                        color: c.goldInk,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        color: Colors.black.withValues(alpha: 0.55),
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -201,17 +217,25 @@ class _PodiumScreenState extends State<PodiumScreen> {
   Widget _awardCard(BuildContext context, Map<String, dynamic> a) {
     final c = context.lamma;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: c.surface,
+        // كارت اللقب في الويب: تدرّج دهبي-طيني خفيف وإطار دهبي 0.30.
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            c.gold.withValues(alpha: 0.10),
+            const Color(0xFFBB5F3A).withValues(alpha: 0.07),
+          ],
+        ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.gold.withValues(alpha: 0.55)),
+        border: Border.all(color: c.gold.withValues(alpha: 0.30)),
       ),
       child: Row(
         children: [
           Text(
             a['emoji']?.toString() ?? '🏆',
-            style: const TextStyle(fontSize: 28),
+            style: const TextStyle(fontSize: 29),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -243,22 +267,22 @@ class _PodiumScreenState extends State<PodiumScreen> {
     final c = context.lamma;
     final isMe = _c.me?.id == st['id'];
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: isMe ? c.surface2 : c.surface,
-        borderRadius: BorderRadius.circular(13),
+        color: isMe ? c.gold.withValues(alpha: 0.06) : c.surface,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: isMe ? c.gold : c.line),
       ),
       child: Row(
         children: [
           SizedBox(
-            width: 28,
+            width: 30,
             child: Text(
               '${st['rank']}',
               style: TextStyle(
-                color: c.gold,
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
+                color: c.fg,
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -283,9 +307,9 @@ class _PodiumScreenState extends State<PodiumScreen> {
           CountUpText(
             value: _intOf(st['score']),
             style: TextStyle(
-              color: c.fg,
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
+              color: c.gold,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],

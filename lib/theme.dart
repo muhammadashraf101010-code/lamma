@@ -1,8 +1,9 @@
 // ============================================================
-// لمّة — الثيم: ألوان هادية ودافية (طلب صريح من المضيف)
-// بني دافي خافت، ذهبي شمبين مطفي، وكريمي — مفيش ألوان صارخة
+// لمّة — الثيم: نفس قيم نسخة الويب بالحرف (style.css :root)
+// بني دافي، ذهبي شمبين #dec288، وكريمي — مفيش ألوان صارخة
 // ولا أحمر/بنفسجي عالي، ومفيش أي رموز رمضانية: ليلة عيلة دافية
-// تنفع طول السنة.
+// تنفع طول السنة. الأسطح شفافة زي الويب (كريمي فوق البني)
+// عشان شبكة الخلفية الحية تبان من تحتها زي المتصفح بالظبط.
 // ============================================================
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +23,7 @@ class LammaColors extends ThemeExtension<LammaColors> {
     required this.ok,
     required this.bad,
     required this.choiceColors,
+    required this.choiceGradientEnds,
   });
 
   final Color bg;
@@ -38,24 +40,34 @@ class LammaColors extends ThemeExtension<LammaColors> {
   final Color bad;
   final List<Color> choiceColors;
 
+  /// نهايات تدرّجات بلاطات الاختيارات (بداياتها في [choiceColors]) —
+  /// نفس أزواج linear-gradient(150deg, …) بتاعة الويب c0..c3.
+  final List<Color> choiceGradientEnds;
+
   static const calm = LammaColors(
-    bg: Color(0xFF221812),
-    surface: Color(0xFF30221A),
-    surface2: Color(0xFF3A2A20),
-    line: Color(0xFF54402E),
-    fg: Color(0xFFF1E6D2),
-    muted: Color(0xFFB7A68D),
-    gold: Color(0xFFC9A35C),
-    goldDeep: Color(0xFFA37F3B),
-    goldInk: Color(0xFF2C1E10),
-    teal: Color(0xFF5E9184),
-    ok: Color(0xFF7BA05B),
-    bad: Color(0xFFB4654A),
+    bg: Color(0xFF251A11), // --bg
+    surface: Color(0x0DFFEECD), // rgba(255,238,205,0.05)
+    surface2: Color(0x17FFEECD), // rgba(255,238,205,0.09)
+    line: Color(0x26DEC288), // rgba(222,194,136,0.15)
+    fg: Color(0xFFFBF3E1), // --text
+    muted: Color(0xFFD3BF9D), // --muted
+    gold: Color(0xFFDEC288), // --gold
+    goldDeep: Color(0xFFB08D4F), // --gold-2
+    goldInk: Color(0xFF3A2503), // نص زرار الدهب في الويب
+    teal: Color(0xFF357A6B), // --teal
+    ok: Color(0xFF93C572), // --green
+    bad: Color(0xFFDD5F43), // --red
     choiceColors: [
-      Color(0xFFAE6C4C), // طيني هادي
-      Color(0xFF5E9184), // أخضر مريمي هادي
-      Color(0xFFBE9A44), // خردلي مطفي
-      Color(0xFF7E8F52), // زيتوني هادي
+      Color(0xFFBB5F3A), // c0 بداية التدرج الطيني
+      Color(0xFF35806F), // c1 بداية التدرج الأخضر المزرق
+      Color(0xFFCFA63E), // c2 بداية التدرج الخردلي
+      Color(0xFF7D8F3D), // c3 بداية التدرج الزيتوني
+    ],
+    choiceGradientEnds: [
+      Color(0xFF9C4A28), // c0 نهاية
+      Color(0xFF276355), // c1 نهاية
+      Color(0xFFA98534), // c2 نهاية
+      Color(0xFF61702C), // c3 نهاية
     ],
   );
 
@@ -74,6 +86,7 @@ class LammaColors extends ThemeExtension<LammaColors> {
     Color? ok,
     Color? bad,
     List<Color>? choiceColors,
+    List<Color>? choiceGradientEnds,
   }) {
     return LammaColors(
       bg: bg ?? this.bg,
@@ -89,6 +102,7 @@ class LammaColors extends ThemeExtension<LammaColors> {
       ok: ok ?? this.ok,
       bad: bad ?? this.bad,
       choiceColors: choiceColors ?? this.choiceColors,
+      choiceGradientEnds: choiceGradientEnds ?? this.choiceGradientEnds,
     );
   }
 
@@ -112,13 +126,88 @@ class LammaColors extends ThemeExtension<LammaColors> {
         for (var i = 0; i < choiceColors.length; i++)
           Color.lerp(choiceColors[i], other.choiceColors[i], t)!,
       ],
+      choiceGradientEnds: [
+        for (var i = 0; i < choiceGradientEnds.length; i++)
+          Color.lerp(choiceGradientEnds[i], other.choiceGradientEnds[i], t)!,
+      ],
     );
   }
 }
 
+/// تدرّج بلاطة اختيار برقمها — نفس linear-gradient(150deg, …)
+/// بتاع الويب (اتجاه مائل لتحت يمين شوية).
+LinearGradient choiceGradient(LammaColors c, int index) {
+  final i = index % c.choiceColors.length;
+  return LinearGradient(
+    begin: const Alignment(-0.45, -1),
+    end: const Alignment(0.45, 1),
+    colors: [c.choiceColors[i], c.choiceGradientEnds[i]],
+  );
+}
+
+/// تدرّج زرار الدهب الأساسي في الويب: linear-gradient(135deg, gold, gold-2).
+const goldGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFFDEC288), Color(0xFFB08D4F)],
+);
+
+/// تدرّج زرار الويب الأساسي (الأخضر المزرق):
+/// linear-gradient(135deg, #357a6b, #26594d).
+const tealGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFF357A6B), Color(0xFF26594D)],
+);
+
+/// تدرّج زرار الخطر في الويب: linear-gradient(135deg, #bb5f3a, #9c4a28).
+const dangerGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFFBB5F3A), Color(0xFF9C4A28)],
+);
+
+/// تدرّج اسم اللعبة في الويب: linear-gradient(120deg, #fff8ea, gold, gold-2).
+const logoGradient = LinearGradient(
+  begin: Alignment(-1, -0.3),
+  end: Alignment(1, 0.3),
+  colors: [Color(0xFFFFF8EA), Color(0xFFDEC288), Color(0xFFB08D4F)],
+  stops: [0.2, 0.55, 0.85],
+);
+
+/// تدرّجات درجات المنصة في الويب (180deg من فوق لتحت).
+const podiumGradients = <int, LinearGradient>{
+  1: LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFDEC288), Color(0xFFB08D4F)],
+  ),
+  2: LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFEAD9BD), Color(0xFFB3A284)],
+  ),
+  3: LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFF0A35E), Color(0xFFB87333)],
+  ),
+};
+
 extension LammaThemeX on BuildContext {
   LammaColors get lamma =>
       Theme.of(this).extension<LammaColors>() ?? LammaColors.calm;
+}
+
+/// اسم عيلة خط العناوين (Readex Pro) زي ما بيتحل جوّه
+/// buildLammaTheme بالظبط — للعناصر اللي بتحتاج الخط بره
+/// الثيم (أزرار الويب الشكل في widgets/common.dart).
+String displayFontFamily() {
+  try {
+    return GoogleFonts.readexPro().fontFamily ?? 'Readex Pro';
+  } catch (_) {
+    return 'Readex Pro';
+  }
 }
 
 ThemeData buildLammaTheme() {
@@ -174,13 +263,16 @@ ThemeData buildLammaTheme() {
     labelMedium: base(12.5, FontWeight.w600),
     labelSmall: base(11.5, FontWeight.w600),
   );
+  // أزرار الويب: radius 18 وارتفاع أدنى 54 (والـxl ‏62 في مواضعها).
   final buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(18),
   );
   return ThemeData(
     colorScheme: scheme,
     extensions: const [c],
-    scaffoldBackgroundColor: c.bg,
+    // شفاف: خلفية اللعبة الحية (LammaBackground) هي اللي بترسم
+    // اللون الأساسي والشبكة والتوهج تحت كل الشاشات زي الويب.
+    scaffoldBackgroundColor: Colors.transparent,
     useMaterial3: true,
     fontFamily: readexFamily,
     fontFamilyFallback: [plexFamily],
@@ -195,7 +287,7 @@ ThemeData buildLammaTheme() {
       color: c.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22), // --radius في الويب
         side: BorderSide(color: c.line),
       ),
     ),
@@ -203,10 +295,10 @@ ThemeData buildLammaTheme() {
       style: ButtonStyle(
         backgroundColor: WidgetStatePropertyAll(c.gold),
         foregroundColor: WidgetStatePropertyAll(c.goldInk),
-        minimumSize: const WidgetStatePropertyAll(Size(64, 52)),
+        minimumSize: const WidgetStatePropertyAll(Size(64, 54)),
         shape: WidgetStatePropertyAll(buttonShape),
         textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
       ),
     ),
@@ -215,10 +307,10 @@ ThemeData buildLammaTheme() {
         backgroundColor: WidgetStatePropertyAll(c.surface2),
         foregroundColor: WidgetStatePropertyAll(c.fg),
         side: WidgetStatePropertyAll(BorderSide(color: c.line)),
-        minimumSize: const WidgetStatePropertyAll(Size(64, 52)),
+        minimumSize: const WidgetStatePropertyAll(Size(64, 54)),
         shape: WidgetStatePropertyAll(buttonShape),
         textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
       ),
     ),
@@ -226,15 +318,15 @@ ThemeData buildLammaTheme() {
       filled: true,
       fillColor: c.surface,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: c.line),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: c.line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: c.gold, width: 1.6),
       ),
       labelStyle: TextStyle(color: c.muted),
@@ -243,11 +335,16 @@ ThemeData buildLammaTheme() {
     dropdownMenuTheme: DropdownMenuThemeData(
       textStyle: TextStyle(color: c.fg, fontSize: 15),
     ),
+    // تنبيهات الويب (.toast): بني غامق #38220f بإطار دهبي وradius 16.
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: c.surface2,
-      contentTextStyle: TextStyle(color: c.fg, fontSize: 15),
+      backgroundColor: const Color(0xFF38220F),
+      contentTextStyle: TextStyle(color: c.fg, fontSize: 16),
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: c.gold),
+      ),
+      elevation: 16,
     ),
     dividerColor: c.line,
   );

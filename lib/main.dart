@@ -9,12 +9,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'game/controller.dart';
+import 'net/voice_room.dart';
 import 'screens/display_screen.dart';
 import 'screens/game_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/lobby_screen.dart';
 import 'screens/podium_screen.dart';
 import 'theme.dart';
+import 'widgets/background.dart';
+import 'widgets/string_lights.dart';
 
 // نفس القيم اللي في نسخة الويب (app/config.js) — المفتاح العمومي
 // (anon) آمن على الأجهزة، والحماية الفعلية من RLS وصلاحيات القناة.
@@ -23,6 +26,13 @@ import 'theme.dart';
 const String kSupabaseUrl = 'https://lyrzwgzbofuywtbedlnx.supabase.co';
 const String kSupabasePublishableKey =
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx5cnp3Z3pib2Z1eXd0YmVkbG54Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MjQ0OTMsImV4cCI6MjExMjAwMDQ5M30.gYl15iGl8AMlZRx7GKzRJWPR1jS02_-_KFdOaxaSrc4';
+
+// الروم الصوتي (LiveKit): لسه مش متفعل — لما دالة التوكن
+// (livekit-token) تتنشر وتتظبط أسرارها، kVoiceEnabled تبقى
+// true و kVoiceTokenEndpoint يبقى رابط الدالة. لحد كده زر
+// الروم بيقول «هيتفعل قريب» واللعبة شغالة عادي.
+const bool kVoiceEnabled = false;
+const String kVoiceTokenEndpoint = '';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -77,6 +87,13 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    _controller.voice.configure(
+      const VoiceConfig(
+        enabled: kVoiceEnabled,
+        tokenEndpoint: kVoiceTokenEndpoint,
+        gatewayKey: kSupabasePublishableKey,
+      ),
+    );
     _controller.init();
   }
 
@@ -143,6 +160,7 @@ class _AppShellState extends State<AppShell> {
         builder: (context, _) {
           if (!_controller.banksReady) {
             return Scaffold(
+              backgroundColor: c.bg,
               body: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -176,31 +194,22 @@ class _AppShellState extends State<AppShell> {
           };
           return Stack(
             children: [
-              // توهج دافي هادي أعلى الشاشة (لمسة حية خفيفة)
-              Positioned(
-                top: -120,
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  child: Container(
-                    height: 260,
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        colors: [
-                          c.gold.withValues(alpha: 0.10),
-                          c.gold.withValues(alpha: 0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              // خلفية الويب الحية: شبكة دافية + فقاعات + توهج مدفأة
+              // بيتنفس + شرر طافي (الويب بيحطها fixed ورا كل الشاشات).
+              const Positioned.fill(child: LammaBackground()),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 350),
                 child: KeyedSubtree(
                   key: ValueKey(_controller.screen),
                   child: screen,
                 ),
+              ),
+              // أنوار اللمة فوق كل الشاشات زي الويب (fixed أعلى الصفحة).
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(child: StringLights()),
               ),
             ],
           );

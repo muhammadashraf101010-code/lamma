@@ -143,6 +143,23 @@ void main() {
       expect(tts.spoken, ['عاش يا وحش']);
     });
 
+    test('فشل المقطع وفحص العربي بيقول مش متاح: النطق بيتحاول برضه', () async {
+      // دي سلسلة العطل اللي حصلت فعليًا في نسخة الـrelease:
+      // المقطع فشل قبل ما يبدأ (التحميل وقع) وفحص توفر العربي
+      // قال «مش متاح» — قبل الإصلاح النتيجة كانت سكوت تام،
+      // دلوقتي الـfallback بيظبط ar-EG وبيحاول ينطق فعليًا.
+      final tts = FakeTtsEngine({'en-US'});
+      final clips = FakeClipPlayer()..failAll = true;
+      final service = VoiceLines(engine: tts, clipPlayer: clips);
+      await service.init();
+
+      await service.speakLine('عاش يا وحش 🎉', lineNo: 3);
+
+      expect(clips.playedUrls, ['${kClipBaseUrl}003_a.mp3?v=2']);
+      expect(tts.languageCalls, ['ar-EG']);
+      expect(tts.spoken, ['عاش يا وحش']);
+    });
+
     test('فشل جزء لاحق بعد البداية مفيهوش رجوع للنطق', () async {
       final (service, tts, clips) = await ready();
       clips.failingUrls.add('${kClipBaseUrl}003_b.mp3?v=2');

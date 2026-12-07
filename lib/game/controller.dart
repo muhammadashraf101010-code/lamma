@@ -18,16 +18,25 @@ import '../data/banks.dart';
 import '../data/lines.dart';
 import '../net/answer_watchdog.dart';
 import '../net/room_service.dart';
+import '../net/voice_room.dart';
 import 'engine.dart';
 
 enum AppScreen { home, lobby, game, podium, display }
 
 class GameController extends ChangeNotifier {
-  GameController({Random? rng}) : _rng = rng ?? Random();
+  GameController({Random? rng}) : _rng = rng ?? Random() {
+    // أي تغيير في حالة الروم الصوتي (دخول/مايك/متكلمين) يعيد
+    // بناء الشاشة الحالية — شبكة اللاعبين بتتلون مع الكلام.
+    voice.addListener(notifyListeners);
+  }
 
   final Random _rng;
   final RoomService _room = RoomService();
   final GameEngine _engine = GameEngine();
+
+  /// الروم الصوتي (LiveKit) — إعداداته بتتوصل من AppShell
+  /// (ثوابت main.dart)، وحالته منفصلة عن حالة اللعبة تمامًا.
+  final VoiceRoomService voice = VoiceRoomService();
 
   QuestionBanks? banks;
   bool banksReady = false;
@@ -319,9 +328,38 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// دخول الروم الصوتي من اللوبي أو شاشة اللعب — نفس بوابات
+  /// نسخة الويب: شاشة العرض ما تدخلش أبدًا، والديمو مالوش روم،
+  /// ولو التفعيل لسه ما اتظبطش بنقول «هيتفعل قريب» وخلاص.
+  Future<void> joinVoice() async {
+    if (isDisplay || voice.joined || voice.busy) return;
+    if (demoMode) {
+      _toast('الروم الصوتي للغرف الأونلاين مع العيلة 🎙️');
+      return;
+    }
+    final code = roomCode;
+    final meNow = me;
+    if (code == null || meNow == null) return;
+    final result = await voice.join(
+      code: code,
+      identity: meNow.id,
+      name: meNow.name,
+    );
+    switch (result) {
+      case VoiceJoinResult.joined:
+        Sfx.instance.click();
+        _toast('دخلت الروم الصوتي 🎙️ اتكلم براحتك');
+      case VoiceJoinResult.notConfigured:
+        _toast('الروم الصوتي هيتفعل قريب 🎙️');
+      case VoiceJoinResult.failed:
+        _toast('الروم الصوتي مش راضي يدخل دلوقتي 😅 جرّب تاني كمان شوية');
+    }
+  }
+
   Future<void> leaveRoom() async {
     _stopEngine();
     _watchdog.clear();
+    await voice.leave();
     await VoiceLines.instance.stop();
     // الخروج بيقطع الاتصال بالكامل زي نسخة الويب — ما يفضلش
     // حضور حي ورانا في الغرفة اللي سيبناها.

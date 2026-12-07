@@ -55,41 +55,43 @@ class _LightsPainter extends CustomPainter {
 
   final double phase;
 
+  // نفس درجات لمبات الويب بالحرف (hues في buildLivingBg).
   static const _bulbColors = [
-    Color(0xFFFFD98A),
-    Color(0xFFFFC98A),
-    Color(0xFFFFE9BD),
-    Color(0xFFF6C87C),
+    Color(0xFFF0DCAE),
+    Color(0xFFE8C184),
+    Color(0xFFF5EAD0),
+    Color(0xFFDFAE62),
   ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final n = max(7, min(15, (size.width / 64).floor()));
+    // عدد اللمبات زي الويب: clamp(width/64, 9, 16)
+    final n = max(9, min(16, (size.width / 64).floor()));
+    // سلك الويب: خط رفيع 1px غامق rgba(20,10,2,0.55) نازل لكل لمبة بس.
     final wire = Paint()
-      ..color = const Color(0xFF6B4E33).withValues(alpha: 0.8)
-      ..strokeWidth = 1.4
+      ..color = const Color(0xFF140A02).withValues(alpha: 0.55)
+      ..strokeWidth = 1.1
       ..style = PaintingStyle.stroke;
     for (var i = 0; i < n; i++) {
-      final x = (i + 0.5) * (size.width / n);
-      final drop = 8.0 + (i % 3) * 8.0 + (i % 2) * 3.0;
-      // سلك صغير نازل من فوق
-      final path = Path()
-        ..moveTo(x - size.width / n / 2, -2)
-        ..quadraticBezierTo(x, drop + 10, x + size.width / n / 2, -2);
-      canvas.drawPath(path, wire);
-      canvas.drawLine(Offset(x, drop * 0.45), Offset(x, drop), wire);
+      // نزول اللمبة زي الويب: 6 + (i%3)*7 + عشوائي لحد 5 (ثابت هنا)
+      final drop = 6.0 + (i % 3) * 7.0 + ((i * 29) % 5);
+      // تأرجح أفقي خفيف ±2.5px زي swayX في الويب.
+      final sway = 2.5 * sin(phase * 1.85 + i * 1.3);
+      final x = (i + 0.5) * (size.width / n) + sway;
+      canvas.drawLine(Offset(x, 0), Offset(x, drop), wire);
 
-      final twinkle = 0.55 + 0.45 * sin(phase * 1.6 + i * 1.7);
+      // وميض الويب: opacity 0.5 → 0.85
+      final twinkle01 = 0.5 + 0.5 * sin(phase * 2.4 + i * 1.7);
       final color = _bulbColors[i % _bulbColors.length];
-      final center = Offset(x, drop + 5);
-      // توهج هادي حوالين اللمبة
+      final center = Offset(x, drop + 4.5);
+      // توهج اللمبة: 0 0 7px 2px + 0 0 16px rgba(240,200,120,0.13)
       final glow = Paint()
-        ..color = color.withValues(alpha: 0.16 * twinkle)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
-      canvas.drawCircle(center, 11, glow);
+        ..color = color.withValues(alpha: 0.10 + 0.12 * twinkle01)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+      canvas.drawCircle(center, 13, glow);
       final bulb = Paint()
-        ..color = color.withValues(alpha: 0.55 + 0.4 * twinkle);
-      canvas.drawCircle(center, 3.6, bulb);
+        ..color = color.withValues(alpha: 0.5 + 0.35 * twinkle01);
+      canvas.drawCircle(center, 4.5, bulb); // قطر 9px زي الويب
     }
   }
 

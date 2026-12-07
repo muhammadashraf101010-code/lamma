@@ -58,6 +58,36 @@ flutter run       # على موبايل حقيقي متصل
 (نفس اللي في نسخة الويب `app/config.js`) — آمن على الأجهزة، ومفيش أي
 مفاتيح سرية في المشروع.
 
+## الروم الصوتي (LiveKit) — مدمج بس لسه مش متفعل
+
+مكالمة صوتية جماعية جوّه غرفة اللعبة (`lib/net/voice_room.dart` +
+`lib/widgets/voice_bar.dart`): زر 🎙️ في اللوبي وشاشة اللعب والمنصة،
+كتم مايك، وإبراز اللي بيتكلم في شبكة اللاعبين. صوت بس — مفيش كاميرا
+أبدًا — وشاشة العرض ما بتدخلش الروم.
+
+- **التفعيل config-gated:** الثوابت `kVoiceEnabled` /
+  `kVoiceTokenEndpoint` في `lib/main.dart` (جنب ثوابت Supabase).
+  لحد ما يبقوا جاهزين، الزر بيقول «الروم الصوتي هيتفعل قريب 🎙️»
+  واللعبة شغالة عادي.
+- **التوكنات** بتيجي من دالة Supabase Edge Function اسمها
+  `livekit-token` (مصدرها في مشروع الويب:
+  `~/workspace/lamma/supabase/functions/livekit-token/` — وهناك
+  README بخطوات النشر والأسرار التلاتة `LIVEKIT_API_KEY` /
+  `LIVEKIT_API_SECRET` / `LIVEKIT_URL`). مفيش أي مفتاح سري في
+  التطبيق نفسه أبدًا.
+- **اسم غرفة الصوت** = `lamma-voice-<كود الغرفة>`، والهوية = معرّف
+  اللاعب (pid)، والاسم الظاهر = اسم اللاعب في اللعبة.
+- **أذونات أندرويد:** `RECORD_AUDIO` و`MODIFY_AUDIO_SETTINGS`
+  مضافين في `android/app/src/main/AndroidManifest.xml`، وطلب
+  الإذن بيتم بـ permission_handler قبل الاتصال (ولو اترفض، الدخول
+  بيفشل برسالة واللعبة بتكمل).
+- **iOS (لسه مفيش فولدر ios في المشروع):** لما يتسقال، لازم يتضاف
+  في `ios/Runner/Info.plist`:
+  `NSMicrophoneUsageDescription` = «لمّة محتاجة المايك عشان الروم
+  الصوتي مع العيلة» — من غيره التطبيق هيكراش أول ما يطلب المايك.
+  ومكتبة flutter_webrtc (جاية مع livekit_client) بتحتاج
+  `IPHONEOS_DEPLOYMENT_TARGET >= 13.0` في الـ Podfile.
+
 ## اللي لسه باقي (مراحل جاية)
 
 - تحديات الكاميرا (Photo challenges): البنك جاهز في الأصول، محتاجة

@@ -11,7 +11,6 @@ import '../data/lines.dart';
 import '../game/controller.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/string_lights.dart';
 import '../widgets/voice_toggle_button.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -145,29 +144,52 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Row(
                 children: [
-                  IconButton(
-                    onPressed: _toggleMute,
-                    icon: Text(
-                      _muted ? '🔇' : '🔊',
-                      style: const TextStyle(fontSize: 20),
+                  // زرار كتم الصوت: دايرة 46 زي أزرار الويب الثابتة فوق.
+                  Material(
+                    color: const Color(0xB822150A),
+                    shape: CircleBorder(
+                      side: BorderSide(color: c.line),
                     ),
-                    tooltip: _muted ? 'تشغيل الصوت' : 'كتم الصوت',
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _toggleMute,
+                      child: SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Center(
+                          child: Text(
+                            _muted ? '🔇' : '🔊',
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                   const Spacer(),
                   const VoiceLinesToggleButton(),
                 ],
               ),
-              const StringLights(),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               _hero(context),
               const SizedBox(height: 14),
+              _familyCover(context),
+              const SizedBox(height: 14),
               _hostCard(context),
+              const SizedBox(height: 12),
+              Text(
+                'ليالي الشتا طويلة… بس مع العيلة بتعدّي في ضحكة ❤️ كل واحد ماسك موبايله، وكلنا قاعدين في لعبة واحدة',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.muted, fontSize: 18, height: 1.9),
+              ),
               const SizedBox(height: 18),
               _identityCard(context),
               const SizedBox(height: 16),
               _createCodeCard(context),
               const SizedBox(height: 16),
-              FilledButton.icon(
+              GradientButton(
+                kind: GradientButtonKind.gold,
+                minHeight: 62,
+                fontSize: 19,
                 onPressed: busy
                     ? null
                     : () {
@@ -175,14 +197,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           _c.createRoom(_nameCtrl.text.trim(), _emoji, _color);
                         }
                       },
-                icon: const Text('🚪'),
-                label: const Text('افتح الغرفة وادخل'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(58),
-                  textStyle: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('🚪'),
+                    SizedBox(width: 8),
+                    Text('افتح الغرفة وادخل'),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -220,7 +241,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      OutlinedButton.icon(
+                      GradientButton(
+                        kind: GradientButtonKind.teal,
+                        minHeight: 62,
+                        fontSize: 19,
                         onPressed: busy
                             ? null
                             : () {
@@ -233,24 +257,46 @@ class _HomeScreenState extends State<HomeScreen> {
                                   );
                                 }
                               },
-                        icon: const Text('🚪'),
-                        label: const Text('عندي كود… دخلّني اللعبة'),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('🚪'),
+                            SizedBox(width: 8),
+                            Text('عندي كود… دخلّني اللعبة'),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
+              GradientButton(
+                kind: GradientButtonKind.ghost,
+                minHeight: 62,
+                fontSize: 19,
                 onPressed: busy ? null : _c.startDemo,
-                icon: const Text('🤖'),
-                label: const Text('جرّب لوحدك الأول — مع روبوتات'),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('🤖'),
+                    SizedBox(width: 8),
+                    Text('جرّب لوحدك الأول — مع روبوتات'),
+                  ],
+                ),
               ),
               const SizedBox(height: 10),
-              OutlinedButton.icon(
+              GradientButton(
+                kind: GradientButtonKind.ghost,
                 onPressed: busy ? null : _openDisplayDialog,
-                icon: const Text('📺'),
-                label: const Text('شاشة التلفزيون — لما نكون متجمعين'),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('📺'),
+                    SizedBox(width: 8),
+                    Text('شاشة التلفزيون — لما نكون متجمعين'),
+                  ],
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -276,73 +322,100 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _hero(BuildContext context) {
-    final c = context.lamma;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: c.line),
-        image: const DecorationImage(
-          image: AssetImage('assets/images/hero-art.jpg'),
-          fit: BoxFit.cover,
-          opacity: 0.5,
-        ),
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              c.bg.withValues(alpha: 0.25),
-              c.bg.withValues(alpha: 0.88),
-            ],
-          ),
-        ),
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-        child: Column(
-          children: [
-            const Text('🎉', style: TextStyle(fontSize: 30)),
-            // اسم اللعبة نص بس — شخصية المضيف مكانها الانترو بس
-            Text(
-              'لمّة',
-              style: TextStyle(
-                fontSize: 54,
-                fontWeight: FontWeight.w900,
-                color: c.gold,
-                height: 1.1,
+    // هيرو الويب: رسمة دافية ورا الاسم بشفافية 0.36 وبتدوب لتحت،
+    // والاسم نفسه بتدرّج (أبيض كريمي → دهبي) كبير وعريض.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(30),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.36,
+              child: Image.asset(
+                'assets/images/hero-art.jpg',
+                fit: BoxFit.cover,
               ),
             ),
-            const SizedBox(height: 10),
-            Container(
+          ),
+          // دوبان الرسمة في الخلفية من تحت (mask الويب)
+          Positioned.fill(
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: c.gold, width: 3),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 14,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-                child: Image.asset(
-                  'assets/images/family.jpg',
-                  height: 168,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    LammaColors.calm.bg.withValues(alpha: 0.55),
+                    LammaColors.calm.bg,
+                  ],
+                  stops: const [0.35, 0.75, 1],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'ليالي الشتا طويلة… بس مع العيلة بتعدّي في ضحكة ❤️ كل واحد ماسك موبايله، وكلنا قاعدين في لعبة واحدة',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: c.fg, fontSize: 15, height: 1.5),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 26, 18, 30),
+            child: Column(
+              children: [
+                const Text('🎉', style: TextStyle(fontSize: 48)),
+                const SizedBox(height: 6),
+                // اسم اللعبة نص بس — شخصية المضيف مكانها الانترو بس
+                ShaderMask(
+                  shaderCallback: (rect) => logoGradient.createShader(rect),
+                  child: const Text(
+                    'لمّة',
+                    style: TextStyle(
+                      fontSize: 80,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      height: 1.15,
+                      shadows: [
+                        Shadow(
+                          color: Color(0x73000000),
+                          blurRadius: 18,
+                          offset: Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// صورة العيلة: عنصر لوحده تحت الهيرو زي الويب — بتتعرض كاملة
+  /// من غير قص (نسبة 4:3 الطبيعية)، إطار دهبي وظل وحلقة فاتحة.
+  Widget _familyCover(BuildContext context) {
+    final c = context.lamma;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: c.gold.withValues(alpha: 0.4),
+          width: 3,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.38),
+            blurRadius: 36,
+            offset: const Offset(0, 16),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.04),
+            spreadRadius: 6,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(19),
+        child: AspectRatio(
+          aspectRatio: 4 / 3,
+          child: Image.asset('assets/images/family.jpg', fit: BoxFit.cover),
         ),
       ),
     );
@@ -350,21 +423,31 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _hostCard(BuildContext context) {
     final c = context.lamma;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    // كارت المضيف في الويب: حبّة (pill) في النص مش كارت بعرض الشاشة.
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 6, 20, 6),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.07),
+          border: Border.all(color: c.gold.withValues(alpha: 0.3)),
+          borderRadius: BorderRadius.circular(999),
+        ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: c.gold, width: 2.2),
+                border: Border.all(
+                  color: c.gold.withValues(alpha: 0.55),
+                  width: 2,
+                ),
               ),
               child: ClipOval(
                 child: Image.asset(
                   'assets/images/host.jpg',
-                  width: 54,
-                  height: 54,
+                  width: 52,
+                  height: 52,
                   fit: BoxFit.cover,
                 ),
               ),
@@ -372,10 +455,11 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 12),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   '🎤 مضيف اللمة',
-                  style: TextStyle(color: c.muted, fontSize: 13.5),
+                  style: TextStyle(color: c.muted, fontSize: 12),
                 ),
                 Text(
                   'محمد',
@@ -416,10 +500,17 @@ class _HomeScreenState extends State<HomeScreen> {
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 46,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 8,
+                fontSize: 54,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 11,
                 color: c.gold,
+                shadows: [
+                  Shadow(
+                    color: c.goldDeep.withValues(alpha: 0.22),
+                    blurRadius: 22,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),

@@ -40,7 +40,8 @@ class _VoiceLinesToggleButtonState extends State<VoiceLinesToggleButton> {
     final enabled = _service.enabled;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: c.surface.withValues(alpha: 0.92),
+        // لون أزرار الويب الثابتة: rgba(34,21,10,0.72).
+        color: const Color(0xB822150A),
         shape: BoxShape.circle,
         border: Border.all(color: enabled ? c.gold : c.line),
       ),
