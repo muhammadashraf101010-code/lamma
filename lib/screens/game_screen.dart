@@ -1,0 +1,1417 @@
+// ============================================================
+// لمّة — شاشة اللعب: استعداد، سؤال (MCQ/تصويت/معضلة)، كشف، ترتيب
+// بتعرض حالة المضيف (نفس حمولة الويب) وبتحسب بانر اللاعب محليًا
+// من بنوك الجمل — زي نسخة الويب بالحرف.
+// ============================================================
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../audio/sfx.dart';
+import '../audio/voice_lines.dart';
+import '../data/lines.dart';
+import '../game/controller.dart';
+import '../game/engine.dart' show stableSorted;
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/confetti.dart';
+import '../widgets/voice_toggle_button.dart';
+
+List<Map<String, dynamic>> _mapsOf(Object? v) {
+  if (v is List) {
+    return [
+      for (final e in v)
+        if (e is Map) e.map((k, val) => MapEntry(k.toString(), val)),
+    ];
+  }
+  return const [];
+}
+
+int _intOf(Object? v, [int fallback = 0]) => v is num ? v.toInt() : fallback;
+
+/// بانر اللاعب المحلي عند الكشف: النص المعروض نفسه هو اللي
+/// بيتنطق (spokenText) — ولو اللاعب مجرد متفرج بيبقى النطق null.
+typedef _PersonalBanner = ({String kind, String text, String? spokenText});
+
+class GameScreen extends StatefulWidget {
+  const GameScreen({super.key, required this.controller});
+
+  final GameController controller;
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> {
+  int _confettiBurst = 0;
+
+  /// مفتاح السؤال اللي وقته خلص (عشان نقفل الاختيارات ونعيد البناء مرة).
+  String? _expiredKey;
+
+  GameController get _c => widget.controller;
+
+  void _burst() => setState(() => _confettiBurst++);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _c.gameState;
+    if (s == null) return const Scaffold(body: SizedBox.shrink());
+    final phase = s['phase'] as String? ?? 'getready';
+    return Scaffold(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                if (phase == 'question' ||
+                    phase == 'reveal' ||
+                    phase == 'board')
+                  _roundBar(context),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 26),
+                    child: switch (phase) {
+                      'getready' => _getReady(context, s),
+                      'question' => _question(context, s),
+                      'reveal' => _reveal(context, s),
+                      'board' => _board(context, s),
+                      _ => const SizedBox.shrink(),
+                    },
+                  ),
+                ),
+              ],
+            ),
+            Positioned.fill(child: ConfettiOverlay(burst: _confettiBurst)),
+            // في مراحل الاستعداد مفيش شريط علوي، فزر النطق بيقعد
+            // ثابت فوق على الشمال. في باقي المراحل هو موجود جوه
+            // الشريط العلوي نفسه جنب كود الغرفة عشان ما يزحمش حاجة.
+            if (phase == 'getready')
+              const Positioned(
+                top: 6,
+                left: 12,
+                child: VoiceLinesToggleButton(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------- شريط الخروج من الجولة ----------------
+  Widget _roundBar(BuildContext context) {
+    final c = context.lamma;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+      child: Row(
+        children: [
+          if (_c.isHost)
+            TextButton.icon(
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    content: const Text(
+                      'ننهي الجولة دي ونرجّع كلنا على اللوبي؟ 🤔',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('لأ'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('أيوه، ننهي'),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok ?? false) _c.endRoundToLobby();
+              },
+              icon: const Text('🚪'),
+              label: const Text('إنهاء الجولة'),
+            )
+          else
+            TextButton.icon(
+              onPressed: () => _c.leaveRoom(),
+              icon: const Text('🚪'),
+              label: const Text('اخرج من الجولة'),
+            ),
+          const Spacer(),
+          const VoiceLinesToggleButton(),
+          const SizedBox(width: 6),
+          Text(
+            'غرفة ${_c.roomCode ?? ''}',
+            style: TextStyle(color: c.muted, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------- الاستعداد ----------------
+  Widget _getReady(BuildContext context, Map<String, dynamic> s) {
+    final c = context.lamma;
+    final index = _intOf(s['index']);
+    final total = _intOf(s['total']);
+    final category = s['category']?.toString() ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(top: 70),
+      child: Column(
+        children: [
+          const Text('🎯', style: TextStyle(fontSize: 54)),
+          const SizedBox(height: 14),
+          Text(
+            index == 0
+                ? 'ركّزوا يا جماعة… اللعبة هتبدأ! 🎉'
+                : 'اللي جاي… شدّوا حيلكم 💪',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: c.fg,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'السؤال ${index + 1} من $total · ${category == 'مختلط' ? 'من كل حتة شوية' : category}',
+            style: TextStyle(color: c.muted, fontSize: 16),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------- السؤال ----------------
+  Widget _question(BuildContext context, Map<String, dynamic> s) {
+    final c = context.lamma;
+    final type = s['roundType']?.toString() ?? 'mcq';
+    final index = _intOf(s['index']);
+    final total = _intOf(s['total']);
+    final kindLabel = type == 'mcq' ? 'السؤال' : 'الجولة';
+    final deadline = _intOf(s['deadline']);
+    final qKey = '$index-$deadline';
+    final expired =
+        _expiredKey == qKey ||
+        (deadline > 0 && DateTime.now().millisecondsSinceEpoch >= deadline);
+    final locked = expired || _c.myChoice != null || _c.spectating;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              '$kindLabel ${index + 1} من $total',
+              style: TextStyle(color: c.muted, fontSize: 14.5),
+            ),
+            const Spacer(),
+            Text(
+              'أجاب ${_c.metaAnswered} من ${_c.metaTotal} ✋',
+              style: TextStyle(color: c.muted, fontSize: 14.5),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Center(
+          child: _TimerRing(
+            key: ValueKey('ring-$index-${s['deadline']}'),
+            deadline: deadline,
+            durationMs: _intOf(s['durationMs'], 20000),
+            onTickSecond: (sec) {
+              if (sec <= 5 && sec >= 1 && _c.myChoice == null) {
+                Sfx.instance.click();
+              }
+              if (sec == 0 && _expiredKey != qKey) {
+                _expiredKey = qKey;
+                if (mounted) setState(() {});
+              }
+            },
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (type == 'vote') ..._voteQuestion(context, s, locked),
+        if (type == 'dilemma') ..._dilemmaQuestion(context, s, locked),
+        if (type == 'mcq') ..._mcqQuestion(context, s, locked),
+        if (_c.spectating) ...[
+          const SizedBox(height: 18),
+          Text(
+            'اللعبة شغالة 🔒 انت دخلت في نص الجيم — اتفرج معانا كده، وهتدخل لاعب من الجيم الجاي',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.muted, fontSize: 15.5),
+          ),
+        ] else if (_c.myChoice != null) ...[
+          const SizedBox(height: 18),
+          Text(
+            _c.isHost
+                ? 'تمام! إجابتك اتسجلت ✓'
+                : 'مستنيين المضيف يظهر الإجابات…',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.teal, fontSize: 15.5),
+          ),
+        ] else if (expired) ...[
+          const SizedBox(height: 18),
+          Text(
+            _c.isHost ? 'انتهى الوقت ⏰' : 'انتهى الوقت ⏰ مستنيين المضيف…',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.muted, fontSize: 15.5),
+          ),
+        ],
+        if (_c.isHost) ...[
+          const SizedBox(height: 18),
+          _HostControls(key: ValueKey('host-q-$index'), controller: _c),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _mcqQuestion(
+    BuildContext context,
+    Map<String, dynamic> s,
+    bool locked,
+  ) {
+    final c = context.lamma;
+    final choices = [
+      for (final e in (s['choices'] as List? ?? const [])) e.toString(),
+    ];
+    final answered = _c.myChoice != null;
+    return [
+      _chip(context, s['category']?.toString() ?? ''),
+      const SizedBox(height: 10),
+      Text(
+        s['q']?.toString() ?? '',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: c.fg,
+          fontSize: 23,
+          fontWeight: FontWeight.w800,
+          height: 1.4,
+        ),
+      ),
+      const SizedBox(height: 20),
+      for (var i = 0; i < choices.length; i++) ...[
+        _choiceButton(
+          context,
+          index: i,
+          text: choices[i],
+          picked: _c.myChoice == i,
+          dimmed: answered && _c.myChoice != i,
+          onTap: locked ? null : () => _c.answer(i),
+        ),
+        const SizedBox(height: 10),
+      ],
+    ];
+  }
+
+  List<Widget> _voteQuestion(
+    BuildContext context,
+    Map<String, dynamic> s,
+    bool locked,
+  ) {
+    final c = context.lamma;
+    final options = _mapsOf(s['options']);
+    return [
+      _chip(context, '🗳️ مين أكتر حد...؟'),
+      const SizedBox(height: 10),
+      Text(
+        s['prompt']?.toString() ?? '',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: c.fg,
+          fontSize: 23,
+          fontWeight: FontWeight.w800,
+          height: 1.4,
+        ),
+      ),
+      const SizedBox(height: 20),
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final o in options)
+            SizedBox(
+              width: (MediaQuery.of(context).size.width - 46) / 2,
+              child: Material(
+                color: _c.myChoice == o['id'] ? c.surface2 : c.surface,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: locked ? null : () => _c.answer(o['id'].toString()),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: hexColor(o['color']?.toString() ?? '#8a6d3b'),
+                        width: _c.myChoice == o['id'] ? 3 : 1.6,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        AvatarBall(
+                          emoji: o['emoji']?.toString() ?? '🙂',
+                          colorHex: o['color']?.toString() ?? '#8a6d3b',
+                          size: 38,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${o['name']}${_c.me?.id == o['id'] ? ' (ده انت)' : ''}',
+                            style: TextStyle(
+                              color: c.fg,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _dilemmaQuestion(
+    BuildContext context,
+    Map<String, dynamic> s,
+    bool locked,
+  ) {
+    final c = context.lamma;
+    Widget card(int i, String text) {
+      return Material(
+        color: c.choiceColors[i == 0 ? 0 : 2].withValues(alpha: 0.28),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: locked ? null : () => _c.answer(i),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: c.choiceColors[i == 0 ? 0 : 2],
+                width: _c.myChoice == i ? 3 : 1.6,
+              ),
+            ),
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: c.fg,
+                fontSize: 18.5,
+                fontWeight: FontWeight.w700,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return [
+      _chip(context, '🤔 تختار إيه ولا إيه؟'),
+      const SizedBox(height: 10),
+      Text(
+        s['q']?.toString() ?? '',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: c.muted, fontSize: 17),
+      ),
+      const SizedBox(height: 18),
+      card(0, s['a']?.toString() ?? ''),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(
+              color: c.gold,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              'أو',
+              style: TextStyle(
+                color: c.goldInk,
+                fontWeight: FontWeight.w900,
+                fontSize: 15,
+              ),
+            ),
+          ),
+        ),
+      ),
+      card(1, s['b']?.toString() ?? ''),
+    ];
+  }
+
+  Widget _chip(BuildContext context, String text) {
+    final c = context.lamma;
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+        decoration: BoxDecoration(
+          color: c.surface2,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: c.line),
+        ),
+        child: Text(text, style: TextStyle(color: c.gold, fontSize: 14)),
+      ),
+    );
+  }
+
+  Widget _choiceButton(
+    BuildContext context, {
+    required int index,
+    required String text,
+    required bool picked,
+    required bool dimmed,
+    required VoidCallback? onTap,
+  }) {
+    final c = context.lamma;
+    final color = c.choiceColors[index % c.choiceColors.length];
+    return Opacity(
+      opacity: dimmed ? 0.45 : 1,
+      child: Material(
+        color: color.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color, width: picked ? 3 : 1.5),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  kShapes[index % kShapes.length],
+                  style: TextStyle(color: color, fontSize: 17),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      color: c.fg,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                if (picked) const Text('✓', style: TextStyle(fontSize: 17)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------- الكشف ----------------
+  Widget _reveal(BuildContext context, Map<String, dynamic> s) {
+    final type = s['roundType']?.toString() ?? 'mcq';
+    final index = _intOf(s['index']);
+    final banner = _personalBanner(s);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _RevealFx(
+          key: ValueKey('fx-$type-$index'),
+          controller: _c,
+          state: s,
+          spokenLine: banner.spokenText,
+          onConfetti: _burst,
+        ),
+        if (type == 'vote') ..._voteReveal(context, s, banner),
+        if (type == 'dilemma') ..._dilemmaReveal(context, s, banner),
+        if (type == 'mcq') ..._mcqReveal(context, s, banner),
+        const SizedBox(height: 20),
+        if (_c.isHost)
+          FilledButton(
+            onPressed: _c.hostShowBoard,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+            ),
+            child: const Text('🏆 عرض الترتيب'),
+          )
+        else
+          Text(
+            'مستنيين المضيف يعرض الترتيب…',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.lamma.muted, fontSize: 14.5),
+          ),
+      ],
+    );
+  }
+
+  Map<String, dynamic>? _myResult(Map<String, dynamic> s) {
+    final me = _c.me;
+    if (me == null) return null;
+    for (final r in _mapsOf(s['results'])) {
+      if (r['id'] == me.id) return r;
+    }
+    return null;
+  }
+
+  /// بيحسب بانر اللاعب المحلي مرة واحدة لكل حالة كشف، عشان
+  /// النص اللي يتنطق يكون هو النص المعروض حرفيًا — من غير اختيار
+  /// جملة عشوائية تانية للنطق.
+  _PersonalBanner _personalBanner(Map<String, dynamic> s) {
+    final type = s['roundType']?.toString() ?? 'mcq';
+    final mine = _myResult(s);
+    final me = _c.me;
+    final meId = me?.id ?? '';
+    final meName = me?.name ?? '';
+
+    if (type == 'vote') {
+      final winnerIds = [
+        for (final e in (s['winnerIds'] as List? ?? const [])) e.toString(),
+      ];
+      final iAmWinner = me != null && winnerIds.contains(me.id);
+      if (mine == null && !iAmWinner) {
+        return (
+          kind: 'spectate',
+          text: 'دي نتيجة تصويت العيلة 👀',
+          spokenText: null,
+        );
+      }
+      if (iAmWinner) {
+        final text =
+            GameController.fillName(
+              _c.pickLine(kVoteCrownLines, meId, 97),
+              meName,
+            ) +
+            (mine != null && _intOf(mine['gain']) > 0
+                ? ' +${mine['gain']} نقطة'
+                : '');
+        return (
+          kind: 'win',
+          text: text,
+          spokenText: mine == null ? null : text,
+        );
+      }
+      if (mine != null && _intOf(mine['gain']) > 0) {
+        final text =
+            '${GameController.fillName(_c.pickLine(kVoteWinLines, meId, 81), meName)} 🎉 +${mine['gain']} نقطة';
+        return (kind: 'win', text: text, spokenText: text);
+      }
+      if (mine != null && mine['choice'] != null) {
+        final text = GameController.fillName(
+          _c.pickLine(kVoteLoseLines, meId, 89),
+          meName,
+        );
+        return (kind: 'lose', text: text, spokenText: text);
+      }
+      const text = 'فاتتك جولة التصويت دي… اللي جاية بتاعتك 💪';
+      return (kind: 'lose', text: text, spokenText: text);
+    }
+
+    if (type == 'dilemma') {
+      if (mine == null) {
+        return (
+          kind: 'spectate',
+          text: 'دي نتيجة المعضلة 👀',
+          spokenText: null,
+        );
+      }
+      if (_intOf(mine['gain']) > 0) {
+        final text =
+            '${GameController.fillName(_c.pickLine(kDilemmaWinLines, meId, 103), meName)} 🎉 +${mine['gain']} نقطة';
+        return (kind: 'win', text: text, spokenText: text);
+      }
+      if (_intOf(mine['choice'], -1) == -1) {
+        const text = 'فاتتك المعضلة دي… الحيرة خدت وقتها وزيادة 😄';
+        return (kind: 'lose', text: text, spokenText: text);
+      }
+      final text = GameController.fillName(
+        _c.pickLine(kDilemmaLoseLines, meId, 111),
+        meName,
+      );
+      return (kind: 'lose', text: text, spokenText: text);
+    }
+
+    if (mine == null) {
+      return (
+        kind: 'spectate',
+        text: 'دي كانت الإجابة الصح 👀',
+        spokenText: null,
+      );
+    }
+    if (mine['correct'] == true) {
+      final text =
+          '${GameController.fillName(_c.pickLine(kPraiseLines, meId, 1), meName)} 🎉 +${mine['gain']} نقطة';
+      return (kind: 'win', text: text, spokenText: text);
+    }
+    final text = GameController.fillName(
+      _c.pickLine(kRoastLines, meId, 41),
+      meName,
+    );
+    return (kind: 'lose', text: text, spokenText: text);
+  }
+
+  Widget _banner(BuildContext context, String kind, String text) {
+    final c = context.lamma;
+    final bg = switch (kind) {
+      'win' => c.ok.withValues(alpha: 0.22),
+      'lose' => c.bad.withValues(alpha: 0.20),
+      _ => c.surface2,
+    };
+    final border = switch (kind) {
+      'win' => c.ok,
+      'lose' => c.bad,
+      _ => c.line,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: border, width: 1.4),
+      ),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: c.fg,
+          fontSize: 16.5,
+          fontWeight: FontWeight.w700,
+          height: 1.45,
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _mcqReveal(
+    BuildContext context,
+    Map<String, dynamic> s,
+    _PersonalBanner banner,
+  ) {
+    final c = context.lamma;
+    final choices = [
+      for (final e in (s['choices'] as List? ?? const [])) e.toString(),
+    ];
+    final counts = [
+      for (final e in (s['counts'] as List? ?? const [])) _intOf(e),
+    ];
+    final correctIndex = _intOf(s['correctIndex'], -1);
+    final fastest = s['fastest'] is Map
+        ? (s['fastest'] as Map).map((k, v) => MapEntry(k.toString(), v))
+        : null;
+    final results = stableSorted(
+      _mapsOf(s['results']),
+      (a, b) => _intOf(b['gain']).compareTo(_intOf(a['gain'])),
+    );
+    return [
+      _banner(context, banner.kind, banner.text),
+      if (fastest != null && _c.isHost) ...[
+        const SizedBox(height: 10),
+        Text(
+          '⚡ أسرع إجابة صح: عاش يا ${fastest['name']}',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: c.gold, fontSize: 15),
+        ),
+      ],
+      const SizedBox(height: 14),
+      Text(
+        s['q']?.toString() ?? '',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: c.fg,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          height: 1.4,
+        ),
+      ),
+      const SizedBox(height: 16),
+      for (var i = 0; i < choices.length; i++) ...[
+        if (i == correctIndex)
+          FlipIn(
+            child: _revealChoice(
+              context,
+              i,
+              choices[i],
+              counts.length > i ? counts[i] : 0,
+              true,
+            ),
+          )
+        else
+          Opacity(
+            opacity: 0.5,
+            child: _revealChoice(
+              context,
+              i,
+              choices[i],
+              counts.length > i ? counts[i] : 0,
+              false,
+            ),
+          ),
+        const SizedBox(height: 9),
+      ],
+      const SizedBox(height: 8),
+      ..._whoRows(context, results, (r) {
+        final choice = _intOf(r['choice'], -1);
+        if (choice == -1) return ('ما لحقش يجاوب', false);
+        return r['correct'] == true ? ('صح ✓', true) : ('غلط ✗', false);
+      }),
+    ];
+  }
+
+  Widget _revealChoice(
+    BuildContext context,
+    int i,
+    String text,
+    int count,
+    bool correct,
+  ) {
+    final c = context.lamma;
+    final color = c.choiceColors[i % c.choiceColors.length];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: correct ? 0.4 : 0.18),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: correct ? c.ok : color,
+          width: correct ? 2.6 : 1.3,
+        ),
+      ),
+      child: Row(
+        children: [
+          Text(
+            kShapes[i % kShapes.length],
+            style: TextStyle(color: color, fontSize: 16),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: c.fg,
+                fontSize: 16.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text('$count 👤', style: TextStyle(color: c.muted, fontSize: 14)),
+          if (correct) const Text(' ✓', style: TextStyle(fontSize: 16)),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _voteReveal(
+    BuildContext context,
+    Map<String, dynamic> s,
+    _PersonalBanner banner,
+  ) {
+    final c = context.lamma;
+    final winnerIds = [
+      for (final e in (s['winnerIds'] as List? ?? const [])) e.toString(),
+    ];
+    final tally = _mapsOf(s['tally']);
+    final results = stableSorted(
+      _mapsOf(s['results']),
+      (a, b) => _intOf(b['gain']).compareTo(_intOf(a['gain'])),
+    );
+    String nameOf(String id) {
+      for (final t in tally) {
+        if (t['id'] == id) return t['name']?.toString() ?? '؟';
+      }
+      return '؟';
+    }
+
+    return [
+      _banner(context, banner.kind, banner.text),
+      const SizedBox(height: 14),
+      Text(
+        s['prompt']?.toString() ?? '',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: c.fg,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          height: 1.4,
+        ),
+      ),
+      const SizedBox(height: 16),
+      for (final t in tally) ...[
+        Row(
+          children: [
+            AvatarBall(
+              emoji: t['emoji']?.toString() ?? '🙂',
+              colorHex: t['color']?.toString() ?? '#8a6d3b',
+              size: 38,
+              ring: winnerIds.contains(t['id']),
+            ),
+            const SizedBox(width: 9),
+            SizedBox(
+              width: 86,
+              child: Text(
+                '${t['name']}${winnerIds.contains(t['id']) ? ' 👑' : ''}',
+                style: TextStyle(
+                  color: c.fg,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: _intOf(t['pct']) / 100),
+                  duration: const Duration(milliseconds: 800),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, v, _) => LinearProgressIndicator(
+                    value: v,
+                    minHeight: 13,
+                    backgroundColor: c.surface2,
+                    color: winnerIds.contains(t['id']) ? c.gold : c.teal,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Text(
+              '${t['pct']}٪ · ${t['votes']} صوت',
+              style: TextStyle(color: c.muted, fontSize: 13.5),
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+      ],
+      const SizedBox(height: 6),
+      ..._whoRows(context, results, (r) {
+        final choice = r['choice']?.toString();
+        if (choice == null) return ('ما صوّتش', false);
+        return ('اختار ${nameOf(choice)}', true);
+      }),
+    ];
+  }
+
+  List<Widget> _dilemmaReveal(
+    BuildContext context,
+    Map<String, dynamic> s,
+    _PersonalBanner banner,
+  ) {
+    final c = context.lamma;
+    final counts = [
+      for (final e in (s['counts'] as List? ?? const [])) _intOf(e),
+    ];
+    final majority = _intOf(s['majority'], -2);
+    final pctA = _intOf(s['pctA'], 50);
+    final results = stableSorted(
+      _mapsOf(s['results']),
+      (a, b) => _intOf(b['gain']).compareTo(_intOf(a['gain'])),
+    );
+    final aText = s['a']?.toString() ?? '';
+    final bText = s['b']?.toString() ?? '';
+    return [
+      _banner(context, banner.kind, banner.text),
+      const SizedBox(height: 14),
+      Text(
+        s['q']?.toString() ?? '',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: c.fg,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      const SizedBox(height: 16),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.5, end: pctA / 100),
+          duration: const Duration(milliseconds: 800),
+          curve: Curves.easeOutCubic,
+          builder: (context, v, _) => Row(
+            children: [
+              Expanded(
+                flex: maxFlex(v),
+                child: Container(
+                  color: c.choiceColors[0],
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Text(
+                    '${(v * 100).round()}٪',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: maxFlex(1 - v),
+                child: Container(
+                  color: c.choiceColors[2],
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Text(
+                    '${((1 - v) * 100).round()}٪',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      _splitLegend(
+        context,
+        '▲',
+        aText,
+        counts.isNotEmpty ? counts[0] : 0,
+        majority == 0,
+      ),
+      const SizedBox(height: 6),
+      _splitLegend(
+        context,
+        '●',
+        bText,
+        counts.length > 1 ? counts[1] : 0,
+        majority == 1,
+      ),
+      if (majority == -1) ...[
+        const SizedBox(height: 6),
+        Text(
+          'تعادل! الكل كسبان المرة دي 🤝',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: c.gold, fontSize: 15),
+        ),
+      ],
+      const SizedBox(height: 10),
+      ..._whoRows(context, results, (r) {
+        final choice = _intOf(r['choice'], -1);
+        if (choice == -1) return ('ما اختارش', false);
+        return ('اختار: ${choice == 0 ? aText : bText}', true);
+      }),
+    ];
+  }
+
+  int maxFlex(double v) => (v * 1000).round().clamp(1, 1000);
+
+  Widget _splitLegend(
+    BuildContext context,
+    String shape,
+    String text,
+    int votes,
+    bool isMajority,
+  ) {
+    final c = context.lamma;
+    return Row(
+      children: [
+        Text(shape, style: TextStyle(color: c.gold, fontSize: 14)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              color: c.fg,
+              fontSize: 15,
+              fontWeight: isMajority ? FontWeight.w800 : FontWeight.w500,
+            ),
+          ),
+        ),
+        Text('$votes صوت', style: TextStyle(color: c.muted, fontSize: 13.5)),
+        if (isMajority) const Text(' 🏆'),
+      ],
+    );
+  }
+
+  List<Widget> _whoRows(
+    BuildContext context,
+    List<Map<String, dynamic>> results,
+    (String, bool) Function(Map<String, dynamic> r) labelOf,
+  ) {
+    final c = context.lamma;
+    return [
+      for (final r in results)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 7),
+          child: Row(
+            children: [
+              AvatarBall(
+                emoji: r['emoji']?.toString() ?? '🙂',
+                colorHex: r['color']?.toString() ?? '#8a6d3b',
+                size: 36,
+              ),
+              const SizedBox(width: 9),
+              Text(
+                '${r['name']}${_c.me?.id == r['id'] ? ' (ده انت)' : ''}',
+                style: TextStyle(
+                  color: c.fg,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 6),
+              StreakFlame(streak: _intOf(r['streak'])),
+              const Spacer(),
+              Builder(
+                builder: (context) {
+                  final (label, ok) = labelOf(r);
+                  return Text(
+                    label,
+                    style: TextStyle(color: ok ? c.ok : c.bad, fontSize: 13.5),
+                  );
+                },
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 44,
+                child: Text(
+                  _intOf(r['gain']) > 0 ? '+${r['gain']}' : '',
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    color: c.gold,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  // ---------------- الترتيب ----------------
+  Widget _board(BuildContext context, Map<String, dynamic> s) {
+    final c = context.lamma;
+    final standings = _mapsOf(s['standings']);
+    final isLast = s['isLast'] == true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'الترتيب 🏆',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: c.fg,
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          s['line']?.toString() ?? '',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: c.muted, fontSize: 15),
+        ),
+        const SizedBox(height: 16),
+        for (final st in standings) ...[
+          _boardRow(context, st),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 14),
+        if (_c.isHost)
+          FilledButton(
+            onPressed: _c.hostNext,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+            ),
+            child: Text(isLast ? '🎉 النتيجة النهائية' : '➡️ السؤال اللي بعده'),
+          )
+        else
+          Text(
+            'المضيف هيكمّل بينا… 🎈',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.muted, fontSize: 14.5),
+          ),
+      ],
+    );
+  }
+
+  Widget _boardRow(BuildContext context, Map<String, dynamic> st) {
+    final c = context.lamma;
+    final isMe = _c.me?.id == st['id'];
+    final move = _intOf(st['move']);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: isMe ? c.surface2 : c.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isMe ? c.gold : c.line,
+          width: isMe ? 1.6 : 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 30,
+            child: Text(
+              '${st['rank']}',
+              style: TextStyle(
+                color: c.gold,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          AvatarBall(
+            emoji: st['emoji']?.toString() ?? '🙂',
+            colorHex: st['color']?.toString() ?? '#8a6d3b',
+            size: 38,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${st['name']}${isMe ? ' (ده انت)' : ''}',
+              style: TextStyle(
+                color: c.fg,
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          StreakFlame(streak: _intOf(st['streak'])),
+          const SizedBox(width: 8),
+          Text(
+            move > 0
+                ? '▲$move'
+                : move < 0
+                ? '▼${-move}'
+                : '—',
+            style: TextStyle(
+              color: move > 0 ? c.ok : (move < 0 ? c.bad : c.muted),
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(width: 10),
+          CountUpText(
+            value: _intOf(st['score']),
+            style: TextStyle(
+              color: c.fg,
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// تحكم المضيف في مرحلة السؤال: تلميح تقدّم الإجابات لحد ما يكتمل
+/// شرط إظهار الإجابات الوحيد (الكل جاوب — واللي ما جاوبش بيتقفل
+/// «من غير إجابة» عند انتهاء الوقت فبيكمل المجموعة)، وبعدين الزر.
+/// بيعيد بناء نفسه كل 300ms عشان يرصد اكتمال المجموعة لحظيًا.
+class _HostControls extends StatefulWidget {
+  const _HostControls({super.key, required this.controller});
+
+  final GameController controller;
+
+  @override
+  State<_HostControls> createState() => _HostControlsState();
+}
+
+class _HostControlsState extends State<_HostControls> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(milliseconds: 300), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lamma;
+    final ctl = widget.controller;
+    if (ctl.canHostReveal) {
+      return FilledButton(
+        onPressed: ctl.hostReveal,
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+        child: const Text('👀 إظهار الإجابات'),
+      );
+    }
+    return Text(
+      'في انتظار إجابات الكل… (${ctl.metaAnswered}/${ctl.metaTotal})',
+      textAlign: TextAlign.center,
+      style: TextStyle(color: c.muted, fontSize: 15),
+    );
+  }
+}
+
+/// مؤقّت الحلقة: خاتم بينقص مع الوقت ورقم الثواني في النص.
+class _TimerRing extends StatefulWidget {
+  const _TimerRing({
+    super.key,
+    required this.deadline,
+    required this.durationMs,
+    required this.onTickSecond,
+  });
+
+  final int deadline;
+  final int durationMs;
+  final void Function(int sec) onTickSecond;
+
+  @override
+  State<_TimerRing> createState() => _TimerRingState();
+}
+
+class _TimerRingState extends State<_TimerRing> {
+  Timer? _timer;
+  int _lastSec = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!mounted) return;
+      final sec = _secondsLeft;
+      if (sec != _lastSec) {
+        _lastSec = sec;
+        widget.onTickSecond(sec);
+      }
+      setState(() {});
+    });
+  }
+
+  int get _secondsLeft {
+    final left = widget.deadline - DateTime.now().millisecondsSinceEpoch;
+    return left <= 0 ? 0 : (left / 1000).ceil();
+  }
+
+  double get _frac {
+    final left = widget.deadline - DateTime.now().millisecondsSinceEpoch;
+    if (widget.durationMs <= 0) return 0;
+    return (left / widget.durationMs).clamp(0.0, 1.0);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lamma;
+    final danger = _secondsLeft <= 5 && _secondsLeft >= 1;
+    return SizedBox(
+      width: 78,
+      height: 78,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: 78,
+            height: 78,
+            child: CircularProgressIndicator(
+              value: _frac,
+              strokeWidth: 6,
+              backgroundColor: c.surface2,
+              color: danger ? c.bad : c.gold,
+            ),
+          ),
+          Text(
+            '$_secondsLeft',
+            style: TextStyle(
+              color: danger ? c.bad : c.fg,
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// مؤثرات الكشف لمرة واحدة: أصوات الصح/الغلط بعد الطبلة وكونفيتي الفوز.
+class _RevealFx extends StatefulWidget {
+  const _RevealFx({
+    super.key,
+    required this.controller,
+    required this.state,
+    required this.spokenLine,
+    required this.onConfetti,
+  });
+
+  final GameController controller;
+  final Map<String, dynamic> state;
+  final String? spokenLine;
+  final VoidCallback onConfetti;
+
+  @override
+  State<_RevealFx> createState() => _RevealFxState();
+}
+
+class _RevealFxState extends State<_RevealFx> {
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.controller;
+    final s = widget.state;
+    final me = c.me;
+    if (me == null) return;
+    Map<String, dynamic>? mine;
+    for (final r in _mapsOf(s['results'])) {
+      if (r['id'] == me.id) mine = r;
+    }
+    final type = s['roundType']?.toString() ?? 'mcq';
+    var won = false;
+    if (type == 'mcq') {
+      won = mine?['correct'] == true;
+    } else {
+      won = _intOf(mine?['gain']) > 0;
+      if (type == 'vote') {
+        final winners = [
+          for (final e in (s['winnerIds'] as List? ?? const [])) e.toString(),
+        ];
+        if (winners.contains(me.id)) won = true;
+      }
+    }
+    // المتفرج (مش في النتائج أصلًا) ما بيتلعبش له صوت صح/غلط —
+    // هو بيتفرج بس، زي نسخة الويب.
+    final didWin = won;
+    final isSpectator = mine == null;
+    final spokenLine = widget.spokenLine;
+    if (spokenLine != null) {
+      // رقم الجملة العام اللي اتختارت للبانر ده — عشان يتشغّل
+      // مقطع الصوت المسجّل بتاعها لو موجود (speakMyLine في الويب).
+      unawaited(
+        VoiceLines.instance.speakLine(
+          spokenLine,
+          lineNo: c.lastLineNoFor(me.id),
+        ),
+      );
+    }
+    Future<void>.delayed(const Duration(milliseconds: 520), () {
+      if (!mounted || isSpectator) return;
+      if (didWin) {
+        Sfx.instance.correct();
+        widget.onConfetti();
+      } else {
+        Sfx.instance.wrong();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}

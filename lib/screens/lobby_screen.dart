@@ -1,0 +1,329 @@
+// ============================================================
+// لمّة — اللوبي: كود الغرفة، اللي داخلين، وإعدادات المضيف
+// (تصنيف + نوع الجولات + عدد الأسئلة + وقت السؤال + مستوى
+// الأسئلة) — نفس الويب.
+// ============================================================
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../audio/sfx.dart';
+import '../audio/voice_lines.dart';
+import '../game/controller.dart';
+import '../game/engine.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+
+class LobbyScreen extends StatefulWidget {
+  const LobbyScreen({super.key, required this.controller});
+
+  final GameController controller;
+
+  @override
+  State<LobbyScreen> createState() => _LobbyScreenState();
+}
+
+class _LobbyScreenState extends State<LobbyScreen> {
+  String _category = 'مختلط';
+  String _mix = 'mixed';
+  int _count = 10;
+  int _seconds = 20;
+  String _difficulty = 'taste';
+
+  GameController get _c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // نزّل مقاطع صوت المضيف في الخلفية عشان تشتغل لحظيًا مع النتيجة.
+    unawaited(warmVoiceClips());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lamma;
+    final players = _c.players;
+    final isHost = _c.isHost;
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'ده كود الغرفة — ابعتوه للعيلة على الواتساب 👇',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.muted, fontSize: 15),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _c.roomCode ?? '------',
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 46,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 8,
+                  color: c.gold,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${players.length} لاعبين معانا في القعدة',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.fg, fontSize: 16),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final p in players)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: c.line),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AvatarBall(
+                            emoji: p.emoji,
+                            colorHex: p.color,
+                            size: 34,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            p.name,
+                            style: TextStyle(
+                              color: c.fg,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (p.host) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              'المضيف 🎤',
+                              style: TextStyle(color: c.gold, fontSize: 12.5),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              if (isHost) _hostSettings(context, players.length),
+              if (!isHost)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'المضيف بيظبط اللعبة… جهّزوا صباعكم 🎈',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: c.muted, fontSize: 15.5),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: () => _c.leaveRoom(),
+                child: const Text('اخرج من الغرفة'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _hostSettings(BuildContext context, int playerCount) {
+    final c = context.lamma;
+    final canStart = playerCount >= 2;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'ظبطوا اللعبة على مزاجكم ⚙️',
+              style: TextStyle(
+                color: c.fg,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _label(context, 'هنلعب في إيه؟'),
+            _dropdown<String>(
+              value: _c.categories.contains(_category) ? _category : 'مختلط',
+              items: [
+                for (final cat in _c.categories)
+                  DropdownMenuItem(value: cat, child: Text(cat)),
+              ],
+              onChanged: (v) => setState(() => _category = v ?? 'مختلط'),
+            ),
+            const SizedBox(height: 12),
+            _label(context, 'جولات اللعبة هتبقى إيه؟'),
+            _dropdown<String>(
+              value: _mix,
+              items: const [
+                DropdownMenuItem(
+                  value: 'mixed',
+                  child: Text('مختلط — أسئلة ومعضلات 🎲'),
+                ),
+                DropdownMenuItem(value: 'mcq', child: Text('أسئلة بس 🧠')),
+                DropdownMenuItem(
+                  value: 'dilemma',
+                  child: Text('اختيار بس — تختار إيه ولا إيه؟ 🤔'),
+                ),
+              ],
+              onChanged: (v) => setState(() => _mix = v ?? 'mixed'),
+            ),
+            const SizedBox(height: 12),
+            _label(context, 'هنلعب كام سؤال؟'),
+            _dropdown<int>(
+              value: _count,
+              items: const [
+                DropdownMenuItem(
+                  value: 5,
+                  child: Text('5 أسئلة — تسخينة سريعة'),
+                ),
+                DropdownMenuItem(
+                  value: 10,
+                  child: Text('10 أسئلة — لعبة حلوة'),
+                ),
+                DropdownMenuItem(
+                  value: 15,
+                  child: Text('15 سؤال — سهرة طويلة'),
+                ),
+                DropdownMenuItem(
+                  value: 20,
+                  child: Text('20 سؤال — ماراثون للصبح 🌙'),
+                ),
+              ],
+              onChanged: (v) => setState(() => _count = v ?? 10),
+            ),
+            const SizedBox(height: 12),
+            _label(context, 'كل سؤال وقته قد إيه؟'),
+            _dropdown<int>(
+              value: _seconds,
+              items: const [
+                DropdownMenuItem(
+                  value: 15,
+                  child: Text('15 ثانية ⚡ للي إيده سريعة'),
+                ),
+                DropdownMenuItem(
+                  value: 20,
+                  child: Text('20 ثانية — العادي بتاعنا'),
+                ),
+                DropdownMenuItem(
+                  value: 30,
+                  child: Text('30 ثانية 🐢 على مهلنا يا جماعة'),
+                ),
+              ],
+              onChanged: (v) => setState(() => _seconds = v ?? 20),
+            ),
+            const SizedBox(height: 12),
+            _label(context, 'مستوى الأسئلة؟'),
+            _dropdown<String>(
+              value: _difficulty,
+              items: const [
+                DropdownMenuItem(
+                  value: 'taste',
+                  child: Text('على ذوقك 🎲 — خليط من كل المستويات'),
+                ),
+                DropdownMenuItem(
+                  value: 'ramp',
+                  child: Text('بالتدرج 📈 — من السهل للصعب'),
+                ),
+                DropdownMenuItem(value: 'easy', child: Text('سهل 😊')),
+                DropdownMenuItem(value: 'medium', child: Text('متوسط 🧠')),
+                DropdownMenuItem(value: 'hard', child: Text('صعب 🔥')),
+              ],
+              onChanged: (v) => setState(() => _difficulty = v ?? 'taste'),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: canStart
+                  ? () {
+                      _c.startGame(
+                        GameSettings(
+                          category: _category,
+                          count: _count,
+                          seconds: _seconds,
+                          mix: _mix,
+                          difficulty: _difficulty,
+                        ),
+                      );
+                    }
+                  : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                textStyle: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              child: const Text('يلا نبدأ اللعب 🎉'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              canStart
+                  ? 'كله دخل؟ دوس ابدأ وخلي الضحك يشتغل 🔥'
+                  : 'محتاجين حد كمان يدخل عشان نبدأ… اللمة بتحلى بالعدد 🎈',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.muted, fontSize: 13.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _label(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        text,
+        style: TextStyle(color: context.lamma.muted, fontSize: 14),
+      ),
+    );
+  }
+
+  Widget _dropdown<T>({
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    final c = context.lamma;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.line),
+      ),
+      child: DropdownButton<T>(
+        value: value,
+        items: items,
+        onChanged: (v) {
+          Sfx.instance.click();
+          onChanged(v);
+        },
+        isExpanded: true,
+        underline: const SizedBox.shrink(),
+        dropdownColor: c.surface2,
+        style: TextStyle(color: c.fg, fontSize: 15),
+        iconEnabledColor: c.muted,
+      ),
+    );
+  }
+}
